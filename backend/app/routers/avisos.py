@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
+from app.core.config import settings
 
 from app.core.database import get_db
 from app.core.deps import get_optional_user, require_roles
@@ -115,23 +116,30 @@ def excluir_aviso(
 
 
 @router.post("/{id_aviso}/imagem", response_model=AvisoOut)
-async def enviar_imagem_aviso(
+def enviar_imagem_aviso(
     id_aviso: int,
     imagem: UploadFile = File(...),
     db: Session = Depends(get_db),
     usuario_atual: Usuario = Depends(require_roles("ADMIN", "RH", "MARKETING")),
 ) -> AvisoOut:
-    conteudo = await imagem.read()
+    # Rota síncrona de propósito: o reprocessamento com Pillow usa CPU e roda no threadpool.
+    limite = settings.AVISOS_IMAGEM_MAX_MB * 1024 * 1024
+    conteudo = imagem.file.read(limite + 1)  # lê no máximo limite+1 bytes: detecta excesso sem carregar tudo
     return aviso_service.salvar_imagem_aviso(db, id_aviso, conteudo, usuario_atual)
 
 
 @router.get("/{id_aviso}/imagem")
 def obter_imagem_aviso(
     id_aviso: int,
+    request: Request,
     db: Session = Depends(get_db),
+    usuario_atual: Usuario | None = Depends(get_optional_user),
 ) -> Response:
-    conteudo, mime = aviso_service.abrir_imagem_aviso(db, id_aviso)
-    return Response(content=conteudo, media_type=mime)
+    conteudo, mime, etag, publico = aviso_service.abrir_imagem_aviso(db, id_aviso, usuario_atual)
+    cabecalhos = {"ETag": etag, "Cache-Control": "public, no-cache" if publico else "private, no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=cabecalhos)
+    return Response(content=conteudo, media_type=mime, headers=cabecalhos)
 
 
 @router.delete("/{id_aviso}/imagem", status_code=status.HTTP_204_NO_CONTENT)
