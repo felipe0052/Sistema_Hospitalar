@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, Response
@@ -10,10 +11,6 @@ from app.core.config import settings
 from app.core.database import Base, engine, get_db
 from app.core.exceptions import registrar_exception_handlers
 from app.routers import api_router
-import os
-from pathlib import Path
-
-
 
 # Se estiver rodando em SQLite local (desenvolvimento sem container Oracle), garante tabelas criadas.
 if settings.DATABASE_URL.startswith("sqlite"):
