@@ -67,5 +67,5 @@
 @keyframes login-spin { to { transform: rotate(360deg); } }
 @media (min-width: 1600px) { .login-story { padding-left: 90px; padding-right: 90px; } }
 @media (max-width: 950px) { .login-story { padding-left: 32px; padding-right: 32px; } .story-bottom { flex-direction: column; gap: 6px; } .login-panel { padding-left: 30px; padding-right: 30px; } }
-@media (max-width: 700px) { .login-page { grid-template-columns: 1fr; } .login-story { display: none; } .login-panel { min-height: 100dvh; padding: 30px 25px 22px; } .login-brand { align-self: center; align-items: center; } .login-brand img { width: 140px; } .login-content { padding-top: 44px; padding-bottom: 36px; } .login-footer { max-width: 405px; width: 100%; margin: 0 auto; } }
+@media (max-width: 700px) { .login-page { grid-template-columns: 1fr; } .login-story { display: none; } .login-panel { min-height: 100dvh; padding: 24px 20px 22px; } .login-brand { align-self: flex-start; align-items: flex-start; } .login-brand img { width: 120px; } .login-content { padding-top: 36px; padding-bottom: 28px; } .login-footer { max-width: 405px; width: 100%; margin: 0 auto; } .login-back-link { font-size: 10px; padding: 6px 10px; } .login-options { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .login-page * { animation-duration: .01ms !important; transition: none !important; } }

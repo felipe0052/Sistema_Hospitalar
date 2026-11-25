@@ -20,7 +20,7 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
 
   return (
     <header
-      className="h-16 bg-white flex items-center justify-between px-6 gap-4 z-30 flex-shrink-0"
+      className="h-16 bg-white flex items-center justify-between px-3 sm:px-6 gap-2 z-50 flex-shrink-0 min-w-0"
       style={{
         borderBottom: "1px solid var(--color-border)",
         boxShadow: "0 1px 3px rgba(15, 23, 42, 0.03)",
@@ -51,13 +51,13 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
       </button>
       <Link
         to="/"
-        className="flex items-center gap-3 flex-shrink-0 no-underline group"
+        className="flex items-center gap-3 flex-shrink min-w-0 no-underline group"
         aria-label="Decós Hospital — Ir para o Início"
       >
         <img
           src={decoLogo}
           alt="Decós Hospital"
-          className="h-9 w-auto object-contain object-left transition-transform group-hover:scale-[1.01]"
+          className="h-8 sm:h-9 w-auto max-w-[120px] sm:max-w-none object-contain object-left transition-transform group-hover:scale-[1.01]"
         />
         <span
           className="h-5 w-px hidden sm:inline-block"
@@ -69,13 +69,13 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
         </span>
       </Link>
 
-      <div className="flex items-center gap-4 ml-auto">
+      <div className="flex items-center gap-1 sm:gap-4 ml-auto min-w-0">
         <button
           type="button"
           onClick={alternar}
           aria-label={escuro ? "Ativar modo claro" : "Ativar modo escuro"}
           title={escuro ? "Modo claro" : "Modo escuro"}
-          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors text-[#64748b] cursor-pointer"
+          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors text-[#64748b] cursor-pointer flex-shrink-0"
         >
           <svg
             aria-hidden="true"
@@ -103,7 +103,7 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
             to="/perfil/integracoes"
             aria-label="Integrações (Google Agenda)"
             title="Integrações"
-            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors text-[#64748b]"
+            className="hidden md:flex w-9 h-9 items-center justify-center rounded-lg hover:bg-slate-100 transition-colors text-[#64748b] flex-shrink-0"
           >
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71 M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
@@ -113,16 +113,16 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
         {autenticado && <NotificacoesSino />}
 
         <div
-          className="flex items-center gap-3 pl-4"
+          className="flex items-center gap-2 sm:gap-3 pl-2 sm:pl-4 min-w-0"
           style={{ borderLeft: "1px solid var(--color-border)" }}
         >
           <div
             aria-hidden="true"
-            className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-[#fff5f5] text-[#800020] border border-[#f3dfe5]"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-[#fff5f5] text-[#800020] border border-[#f3dfe5] flex-shrink-0"
           >
             {iniciais}
           </div>
-          <div className="flex flex-col text-right">
+          <div className="hidden md:flex flex-col text-right min-w-0">
             <div className="flex items-center justify-end gap-2">
               <span className="text-sm font-semibold text-[#1e293b] leading-tight">
                 {usuario?.nome || "Colaborador"}
@@ -146,7 +146,7 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
               onClick={() => sair()}
               aria-label="Sair da conta"
               title="Sair"
-              className="ml-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#64748b] hover:bg-[#fff5f5] hover:text-[#dc2626] border border-[#e2e8f0] hover:border-[#fecaca] transition-colors cursor-pointer"
+              className="hidden md:inline-flex ml-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#64748b] hover:bg-[#fff5f5] hover:text-[#dc2626] border border-[#e2e8f0] hover:border-[#fecaca] transition-colors cursor-pointer flex-shrink-0"
             >
               Sair
             </button>
@@ -155,7 +155,7 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
               type="button"
               onClick={() => navigate("/login")}
               aria-label="Entrar / Login"
-              className="ml-2 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-white transition-all cursor-pointer shadow-sm hover:opacity-95"
+              className="ml-1 sm:ml-2 inline-flex items-center gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs font-semibold text-white transition-all cursor-pointer shadow-sm hover:opacity-95 flex-shrink-0"
               style={{
                 background: "var(--bordeaux-gradient)",
                 boxShadow: "0 2px 8px rgba(128, 0, 32, 0.22)",
@@ -174,7 +174,8 @@ export function Header({ menuAberto = false, onAlternarMenu }) {
               >
                 <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4 M10 17l5-5-5-5 M15 12H3" />
               </svg>
-              <span>Entrar / Login</span>
+              <span className="sm:hidden">Entrar</span>
+              <span className="hidden sm:inline">Entrar / Login</span>
             </button>
           )}
         </div>

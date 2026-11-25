@@ -280,7 +280,7 @@ export default function AdminAniversariantes() {
   const previewTitulo = (tituloMensagem || TITULO_PADRAO).replace(/\{nome\}/gi, "Maria");
 
   return (
-    <div className="p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
       {/* Cabeçalho da página */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -289,7 +289,7 @@ export default function AdminAniversariantes() {
             Configure a mensagem e os links/vouchers exibidos no pop-up do aniversariante em um único lugar
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link to="/aniversariantes">
             <Button variant="secondary" size="sm">
               🎂 Ver Mural de Aniversariantes →

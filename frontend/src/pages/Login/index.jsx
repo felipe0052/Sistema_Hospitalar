@@ -174,7 +174,7 @@ export default function Login() {
       </section>
 
       <section className="login-panel" aria-label="Acesso à intranet">
-        <div className="flex items-center justify-between gap-4 w-full">
+        <div className="flex items-center justify-between gap-2 w-full flex-wrap">
           <header className="login-brand">
             <img src={logo} alt="Decós Hospital" />
             <span>Intranet Corporativa</span>
@@ -212,7 +212,8 @@ export default function Login() {
               to="/"
               className="login-back-link"
             >
-              ← Voltar à visualização (Modo Leitura)
+              <span className="sm:hidden">← Voltar</span>
+              <span className="hidden sm:inline">← Voltar à visualização (Modo Leitura)</span>
             </Link>
           </div>
         </div>

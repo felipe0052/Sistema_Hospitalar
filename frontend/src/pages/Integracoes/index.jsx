@@ -134,7 +134,7 @@ export default function Integracoes() {
   const adicionados = resumo ? resumo.criados + resumo.atualizados : 0;
 
   return (
-    <div className="p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
       {/* Cabeçalho padronizado */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

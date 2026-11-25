@@ -53,6 +53,7 @@ body {
   border-radius: 9999px;
   color: var(--bordeaux);
   background: rgba(128, 0, 32, 0.1);
+  white-space: nowrap;
 }
 .destaque-banner__cta {
   display: inline-flex;

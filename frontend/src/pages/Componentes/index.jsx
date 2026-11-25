@@ -48,7 +48,7 @@ export default function ComponentesDemo() {
   const [pagina, setPagina] = useState(1);
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-6xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-[#1e293b]">
           Biblioteca de Componentes de UI (S1-T7)

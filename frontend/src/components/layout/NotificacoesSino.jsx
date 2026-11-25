@@ -156,11 +156,11 @@ export function NotificacoesSino() {
         <div
           role="region"
           aria-label="Notificações recentes"
-          className="absolute right-0 top-11 w-96 max-w-[90vw] bg-white rounded-xl z-50 overflow-hidden"
+          className="absolute right-0 top-11 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl z-50 overflow-hidden"
           style={{ boxShadow: "var(--shadow-lg)", border: "1px solid var(--color-border)" }}
         >
           <div
-            className="px-4 py-3 flex items-center justify-between"
+            className="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
             style={{ borderBottom: "1px solid var(--color-border)" }}
           >
             <span className="font-semibold text-sm text-[#1e293b]">Notificações</span>

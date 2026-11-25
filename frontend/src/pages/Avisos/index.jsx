@@ -373,7 +373,7 @@ export default function Avisos() {
   // ─── VISÃO DE DETALHE (/avisos/:id) ──────────────────────────────────────
   if (idParam) {
     return (
-      <div className="p-6 space-y-5 max-w-[1000px] mx-auto">
+      <div className="p-4 md:p-6 space-y-5 max-w-[1000px] mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="secondary" size="sm" onClick={() => navigate("/avisos")}>
             ← Voltar ao mural
@@ -705,7 +705,7 @@ export default function Avisos() {
 
   // ─── VISÃO DO MURAL (/avisos) ────────────────────────────────────────────
   return (
-    <div className="p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -736,14 +736,14 @@ export default function Avisos() {
                 className="destaque-banner flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <Badge variant="primary">Destaque</Badge>
                       <Badge variant={CATEGORIA_BADGE_VARIANT[dest.categoria] || "default"}>
                         {CATEGORIA_LABELS[dest.categoria] || dest.categoria}
                       </Badge>
                     </div>
-                    <span className="text-[11px] text-[#64748b]">
+                    <span className="text-[11px] text-[#64748b] shrink-0">
                       {formatarDataHoraAviso(dest.data_publicacao)}
                     </span>
                   </div>
@@ -757,7 +757,7 @@ export default function Avisos() {
                     {dest.resumo}
                   </p>
                 </div>
-                <div className="destaque-banner__footer pt-2 flex items-center justify-between text-xs text-[#64748b]">
+                <div className="destaque-banner__footer pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748b]">
                   <span>Por {dest.autor?.nome || "Administração"}</span>
                   <Link
                     to={`/avisos/${dest.id_aviso}`}

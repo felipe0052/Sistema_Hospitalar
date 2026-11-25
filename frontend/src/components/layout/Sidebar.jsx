@@ -50,7 +50,7 @@ const MENU_PRINCIPAL = [
   { to: "/onboarding", label: "Onboarding", icon: ICONS.clipboard, requerLogin: true },
 ];
 
-export function Sidebar() {
+export function Sidebar({ onNavegar }) {
   const { autenticado, temPerfil, sair } = useAuth();
   const podeGerirUsuarios = autenticado && temPerfil("ADMIN", "RH");
   const podeGerirSetores = autenticado && temPerfil("ADMIN");
@@ -67,6 +67,7 @@ export function Sidebar() {
         </div>
         {MENU_PRINCIPAL.filter((item) => !item.requerLogin || autenticado).map((item) => (
           <NavLink
+            onClick={onNavegar}
             key={item.to}
             to={item.to}
             end={item.end}
@@ -91,6 +92,7 @@ export function Sidebar() {
             </div>
             {podeGerirUsuarios && (
               <NavLink
+            onClick={onNavegar}
                 to="/admin/usuarios"
                 className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
               >
@@ -101,6 +103,7 @@ export function Sidebar() {
             {podeGerirSetores && (
               <>
                 <NavLink
+            onClick={onNavegar}
                   to="/admin/setores"
                   className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
                 >
@@ -108,6 +111,7 @@ export function Sidebar() {
                   <span className="flex-1 text-left truncate">Setores e Ramais</span>
                 </NavLink>
                 <NavLink
+            onClick={onNavegar}
                   to="/admin/acesso-rapido"
                   className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
                 >
@@ -115,6 +119,7 @@ export function Sidebar() {
                   <span className="flex-1 text-left truncate">Acesso Rápido</span>
                 </NavLink>
                 <NavLink
+            onClick={onNavegar}
                   to="/admin/aniversariantes"
                   className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
                 >
@@ -131,7 +136,10 @@ export function Sidebar() {
         {autenticado ? (
           <button
             type="button"
-            onClick={() => sair()}
+            onClick={() => {
+              if (onNavegar) onNavegar();
+              sair();
+            }}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#64748b] hover:bg-[#fff5f5] hover:text-[#dc2626] transition-all cursor-pointer"
           >
             <NavIcon path={ICONS.logout} />
@@ -140,6 +148,7 @@ export function Sidebar() {
         ) : (
           <Link
             to="/login"
+            onClick={onNavegar}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-[#800020] bg-[#fff5f5] hover:bg-[#f3dfe5] transition-all no-underline"
           >
             <NavIcon path={ICONS.login} />

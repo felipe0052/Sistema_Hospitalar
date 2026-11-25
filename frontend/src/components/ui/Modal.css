@@ -80,3 +80,25 @@
   border-top: 1px solid var(--color-border);
   background-color: var(--color-bg-app);
 }
+
+@media (max-width: 767px) {
+  .ui-modal-backdrop {
+    padding: 0.75rem;
+    align-items: flex-end;
+  }
+
+  .ui-modal {
+    max-height: calc(100dvh - 1.5rem);
+    border-radius: 1rem 1rem 0.5rem 0.5rem;
+  }
+
+  .ui-modal__header,
+  .ui-modal__body {
+    padding: 1rem;
+  }
+
+  .ui-modal__footer {
+    flex-wrap: wrap;
+    padding: 0.75rem 1rem;
+  }
+}

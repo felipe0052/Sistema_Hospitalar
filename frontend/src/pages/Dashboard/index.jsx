@@ -156,7 +156,7 @@ export default function Dashboard() {
   }, [totalDestaques, destaquePausado, indiceDestaque]);
 
   return (
-    <div className="p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
       {/* Cabeçalho com Saudação personalizada e Data atual */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -218,7 +218,7 @@ export default function Dashboard() {
                 onBlur={() => setDestaquePausado(false)}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full destaque-banner__pill">
                       ★ Destaque Corporativo
                     </span>
@@ -311,7 +311,7 @@ export default function Dashboard() {
 
           {/* Feed de Notícias Recentes */}
           <section aria-label="Notícias e comunicados recentes" className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[#1e293b]">
                 Últimos Avisos e Comunicados
               </h2>
@@ -344,8 +344,8 @@ export default function Dashboard() {
                     key={aviso.id_aviso}
                     className="space-y-1.5 hover:shadow-sm transition-shadow"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <Badge variant={CATEGORIA_AVISO_BADGE_VARIANT[aviso.categoria] || "default"}>
                           {CATEGORIA_AVISO_LABELS[aviso.categoria] || aviso.categoria}
                         </Badge>
@@ -354,7 +354,7 @@ export default function Dashboard() {
                         )}
                         {aviso.destaque && <Badge variant="primary">Destaque</Badge>}
                       </div>
-                      <span className="text-xs text-[#64748b]">
+                      <span className="text-xs text-[#64748b] shrink-0">
                         {formatarData(aviso.data_publicacao)}
                       </span>
                     </div>

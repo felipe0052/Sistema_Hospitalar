@@ -294,7 +294,7 @@ export default function Diretorio() {
   const totalPaginas = Math.max(1, Math.ceil(totalColaboradores / tamanhoPagina));
 
   return (
-    <div className="p-6 space-y-5 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-5 max-w-[1400px] mx-auto">
       {/* Cabeçalho e Abas */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

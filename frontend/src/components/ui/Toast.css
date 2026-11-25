@@ -57,3 +57,13 @@
 .ui-toast__close:hover {
   opacity: 1;
 }
+
+@media (max-width: 767px) {
+  .ui-toast-container {
+    top: 4.75rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+}

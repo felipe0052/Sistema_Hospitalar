@@ -128,7 +128,7 @@ export default function Aniversariantes() {
     mesSelecionado === mesAtualSistema && Number(diaSelecionado) === diaAtualSistema;
 
   return (
-    <div className="p-6 space-y-5 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-5 max-w-[1400px] mx-auto">
       {/* Cabeçalho com navegação entre meses (S4-T5) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -140,7 +140,7 @@ export default function Aniversariantes() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200 shadow-sm shrink-0">
+        <div className="inline-flex flex-wrap items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200 shadow-sm max-w-full">
           <Button
             variant="primary"
             size="sm"
