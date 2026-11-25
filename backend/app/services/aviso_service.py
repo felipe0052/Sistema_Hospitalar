@@ -1,10 +1,13 @@
 import uuid
 from datetime import UTC, date, datetime
+from pathlib import PurePosixPath
+from app.core.config import settings
+from app.services import imagem_service, notificacao_service
 
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.exceptions import ArquivoMuitoGrande, NaoEncontrado, RegraNegocio, TipoArquivoNaoAceito
+from app.core.exceptions import ArquivoMuitoGrande, NaoEncontrado, RegraNegocio
 from app.models.aviso import Aviso
 from app.models.setor import Setor
 from app.models.usuario import Usuario
@@ -22,7 +25,6 @@ from app.services import notificacao_service
 from app.storage.storage_service import get_storage_service
 
 PERFIS_GESTAO_AVISOS = ("ADMIN", "RH", "MARKETING")
-TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024
 
 
 def _eh_expirado(aviso: Aviso, referencia: date | None = None) -> bool:
@@ -263,16 +265,6 @@ def excluir_aviso(db: Session, id_aviso: int) -> None:
         get_storage_service().excluir(caminho_imagem)
 
 
-def _descobrir_tipo_imagem(conteudo: bytes) -> tuple[str, str] | None:
-    if conteudo.startswith(b"\xff\xd8\xff"):
-        return "jpg", "image/jpeg"
-    if conteudo.startswith(b"\x89PNG"):
-        return "png", "image/png"
-    if conteudo[:4] == b"RIFF" and conteudo[8:12] == b"WEBP":
-        return "webp", "image/webp"
-    return None
-
-
 def salvar_imagem_aviso(db: Session, id_aviso: int, conteudo: bytes, usuario: Usuario) -> AvisoOut:
     aviso = db.query(Aviso).filter(Aviso.id_aviso == id_aviso).first()
     if aviso is None:
@@ -280,52 +272,72 @@ def salvar_imagem_aviso(db: Session, id_aviso: int, conteudo: bytes, usuario: Us
 
     if not conteudo:
         raise RegraNegocio("Selecione uma imagem.", erros={"imagem": "Selecione uma imagem."})
-    if len(conteudo) > TAMANHO_MAXIMO_IMAGEM:
-        raise ArquivoMuitoGrande("A imagem deve ter no máximo 5 MB.", erros={"imagem": "A imagem deve ter no máximo 5 MB."})
+    limite_mb = settings.AVISOS_IMAGEM_MAX_MB
+    if len(conteudo) > limite_mb * 1024 * 1024:
+        msg = f"A imagem deve ter no máximo {limite_mb} MB."
+        raise ArquivoMuitoGrande(msg, erros={"imagem": msg})
 
-    tipo = _descobrir_tipo_imagem(conteudo)
-    if tipo is None:
-        msg = "Formato de imagem não aceito. Envie JPG, PNG ou WEBP."
-        raise TipoArquivoNaoAceito(msg, erros={"imagem": msg})
+    # Valida o conteúdo real, corrige a rotação e regrava em WebP (sem EXIF/GPS, no máximo 1200 px)
+    imagem = imagem_service.abrir_imagem_validada(conteudo)
+    capa = imagem_service.gerar_variante_webp(imagem, imagem_service.TAMANHOS["capa"])
 
-    extensao, mime = tipo
     storage = get_storage_service()
     caminho_antigo = aviso.imagem_caminho
-    caminho = f"avisos/{aviso.id_aviso}_{uuid.uuid4().hex}.{extensao}"
-    storage.salvar(conteudo, caminho, mime)
+    caminho = f"avisos/{aviso.id_aviso}_{uuid.uuid4().hex}.webp"
+    storage.salvar(capa, caminho, imagem_service.MIME_WEBP)
+    try:
+        aviso.imagem_caminho = caminho
+        aviso.imagem_mime = imagem_service.MIME_WEBP
+        aviso.data_atualizacao = datetime.now(UTC).replace(tzinfo=None)
+        db.commit()
+    except Exception:
+        db.rollback()
+        storage.excluir(caminho)  # não deixa arquivo órfão se o banco falhar
+        raise
 
-    aviso.imagem_caminho = caminho
-    aviso.imagem_mime = mime
-    aviso.data_atualizacao = datetime.now(UTC).replace(tzinfo=None)
-    db.commit()
-
-    if caminho_antigo:
+    if caminho_antigo:  # só apaga a antiga depois de o banco já apontar para a nova
         storage.excluir(caminho_antigo)
 
     return obter_aviso(db, aviso.id_aviso, usuario)
 
 
-def abrir_imagem_aviso(db: Session, id_aviso: int) -> tuple[bytes, str]:
+def abrir_imagem_aviso(
+    db: Session, id_aviso: int, usuario_atual: Usuario | None = None
+) -> tuple[bytes, str, str, bool]:
+    """Retorna (bytes, mime, etag, publico). Imagem de aviso expirado só é entregue a gestores."""
     aviso = db.query(Aviso).filter(Aviso.id_aviso == id_aviso).first()
     if aviso is None or not aviso.imagem_caminho:
         raise NaoEncontrado("Imagem não encontrada.")
+
+    eh_gestor = usuario_atual is not None and usuario_atual.perfil in PERFIS_GESTAO_AVISOS
+    expirado = _eh_expirado(aviso)
+    if expirado and not eh_gestor:
+        raise NaoEncontrado("Imagem não encontrada.")
+
     try:
         conteudo = get_storage_service().abrir(aviso.imagem_caminho)
     except FileNotFoundError as exc:
         raise NaoEncontrado("Imagem não encontrada.") from exc
-    return conteudo, aviso.imagem_mime or "image/jpeg"
+    if not isinstance(conteudo, bytes):
+        conteudo = b"".join(conteudo)
+
+    # O nome do arquivo tem um UUID novo a cada upload, então serve como versão da imagem
+    etag = f'"{PurePosixPath(aviso.imagem_caminho).stem}"'
+    return conteudo, aviso.imagem_mime or imagem_service.MIME_WEBP, etag, not expirado
 
 
 def remover_imagem_aviso(db: Session, id_aviso: int) -> None:
     aviso = db.query(Aviso).filter(Aviso.id_aviso == id_aviso).first()
     if aviso is None:
         raise NaoEncontrado("Aviso não encontrado.")
-    if aviso.imagem_caminho:
-        get_storage_service().excluir(aviso.imagem_caminho)
+    caminho = aviso.imagem_caminho
+    if caminho is None:
+        return
     aviso.imagem_caminho = None
     aviso.imagem_mime = None
     aviso.data_atualizacao = datetime.now(UTC).replace(tzinfo=None)
     db.commit()
+    get_storage_service().excluir(caminho)  # só apaga o arquivo depois de o commit dar certo
 
 
 def listar_destaques_e_ultimos_dashboard(
