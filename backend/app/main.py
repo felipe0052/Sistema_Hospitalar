@@ -10,10 +10,18 @@ from app.core.config import settings
 from app.core.database import Base, engine, get_db
 from app.core.exceptions import registrar_exception_handlers
 from app.routers import api_router
+import os
+from pathlib import Path
+
+
 
 # Se estiver rodando em SQLite local (desenvolvimento sem container Oracle), garante tabelas criadas.
 if settings.DATABASE_URL.startswith("sqlite"):
     Base.metadata.create_all(bind=engine)
+    if os.getenv("SEED_ON_START", "").lower() == "true":
+        from scripts.seed_usuarios import executar_seed
+
+        executar_seed()
 
 Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
 
