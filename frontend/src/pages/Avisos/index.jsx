@@ -10,6 +10,7 @@ import {
   obterAviso,
   removerImagemAviso,
   urlImagemAviso,
+  obterImagemAvisoUrlBlob,
 } from "../../api/avisos";
 import { listarSetores } from "../../api/setores";
 import {
@@ -86,6 +87,45 @@ function obterHojeIsoLocal() {
   return `${ano}-${mes}-${dia}`;
 }
 
+function ImagemAviso({ aviso, alt, className, prioritaria = false }) {
+  const [src, setSrc] = useState(null);
+  const precisaToken = Boolean(aviso?.expirado);
+
+  useEffect(() => {
+    if (!aviso?.tem_imagem) {
+      setSrc(null);
+      return undefined;
+    }
+    if (!precisaToken) {
+      setSrc(urlImagemAviso(aviso));
+      return undefined;
+    }
+    let cancelado = false;
+    let urlBlob = null;
+    obterImagemAvisoUrlBlob(aviso.id_aviso)
+      .then((url) => {
+        if (cancelado) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        urlBlob = url;
+        setSrc(url);
+      })
+      .catch(() => setSrc(null));
+    return () => {
+      cancelado = true;
+      if (urlBlob) URL.revokeObjectURL(urlBlob);
+    };
+  }, [aviso, precisaToken]);
+
+  if (!src) return null;
+  return (
+    <img src={src} alt={alt} className={className}
+      loading={prioritaria ? undefined : "lazy"} decoding="async" 
+    />
+  );
+}
+
 export default function Avisos() {
   const { id: idParam } = useParams();
   const navigate = useNavigate();
@@ -131,6 +171,18 @@ export default function Avisos() {
   const [errosForm, setErrosForm] = useState({});
   const [salvandoForm, setSalvandoForm] = useState(false);
   const conteudoRef = useRef(null);
+  const inputImagemRef = useRef(null);
+  const [previewImagem, setPreviewImagem] = useState(null);
+
+useEffect(() => {
+  if (!imagemArquivo) {
+    setPreviewImagem(null);
+    return undefined;
+  }
+  const url = URL.createObjectURL(imagemArquivo);
+  setPreviewImagem(url);
+  return () => URL.revokeObjectURL(url);
+}, [imagemArquivo]);
 
   // Confirmação de exclusão
   const [avisoExcluindo, setAvisoExcluindo] = useState(null);
@@ -260,6 +312,12 @@ export default function Avisos() {
     setErrosForm((prev) => ({ ...prev, conteudo: undefined, geral: undefined }));
   }
 
+  function limparImagemSelecionada() {
+    setImagemArquivo(null);
+    if (inputImagemRef.current) inputImagemRef.current.value = "";
+  }
+
+
   async function salvarAviso(e) {
     if (e) e.preventDefault();
     const problemas = {};
@@ -323,10 +381,25 @@ export default function Avisos() {
           setAvisoDetalhe(atualizado);
         }
       } else {
-        const novo = await criarAviso(payload);
-        if (imagemArquivo) {
-          await enviarImagemAviso(novo.id_aviso, imagemArquivo);
-        }
+          const novo = await criarAviso(payload);
+          if (imagemArquivo) {
+            try {
+              await enviarImagemAviso(novo.id_aviso, imagemArquivo);
+            } catch (errImagem) {
+              // O aviso JÁ foi criado. Passa o modal para o modo edição: ao tentar de novo,
+              // o sistema atualiza este aviso em vez de publicar um duplicado.
+              setAvisoEditando(novo);
+              limparImagemSelecionada();
+              setErrosForm({
+                imagem: errImagem?.erros?.imagem || errImagem?.mensagem || "Não foi possível enviar a imagem.",
+                geral: "O aviso foi publicado, mas a imagem não foi enviada. Escolha outra imagem e salve novamente.",
+              });
+              if (!idParam) {
+                await carregarMural();
+              }
+              return;
+            }
+          }
         sucesso("Aviso publicado no mural com sucesso!");
       }
 
@@ -447,11 +520,8 @@ export default function Avisos() {
             </div>
 
             {avisoDetalhe.tem_imagem && (
-              <img
-                src={urlImagemAviso(avisoDetalhe)}
-                alt={avisoDetalhe.titulo}
-                className="w-full max-h-[420px] object-cover rounded-lg"
-              />
+              <ImagemAviso aviso={avisoDetalhe} alt={avisoDetalhe.titulo}
+                className="w-full max-h-[420px] object-cover rounded-lg" prioritaria />
             )}
 
             <div
@@ -636,14 +706,13 @@ export default function Avisos() {
                 <span>Imagem da notícia (opcional)</span>
               </label>
               {avisoEditando?.tem_imagem && !imagemArquivo && !removerImagem && (
-                <img
-                  src={urlImagemAviso(avisoEditando)}
-                  alt="Imagem atual do aviso"
-                  className="w-full max-h-40 object-cover rounded-lg mb-2"
+                <ImagemAviso aviso={avisoEditando} alt="Imagem atual do aviso"
+                  className="w-full max-h-40 object-cover rounded-lg mb-2" prioritaria 
                 />
               )}
               <input
                 id="aviso-imagem"
+                ref={inputImagemRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 aria-invalid={Boolean(errosForm.imagem)}
@@ -654,6 +723,15 @@ export default function Avisos() {
                 className="ui-input"
               />
               <p className="text-xs text-[#64748b] mt-1">JPG, PNG ou WEBP de até 5 MB.</p>
+              {previewImagem && (
+                <div className="mt-2">
+                  <img src={previewImagem} alt="Pré-visualização da nova imagem"
+                       className="w-full max-h-40 object-cover rounded-lg mb-2" />
+                  <Button variant="secondary" size="sm" onClick={limparImagemSelecionada}>
+                    Limpar seleção
+                  </Button>
+                </div>
+              )}
               {errosForm.imagem && (
                 <p className="ui-field__error" role="alert">
                   <span>{errosForm.imagem}</span>
@@ -887,13 +965,7 @@ export default function Avisos() {
                 }`}
               >
                 <div className="space-y-2">
-                  {aviso.tem_imagem && (
-                    <img
-                      src={urlImagemAviso(aviso)}
-                      alt={aviso.titulo}
-                      className="w-full h-44 object-cover rounded-lg"
-                    />
-                  )}
+                  <ImagemAviso aviso={aviso} alt={aviso.titulo} className="w-full h-44 object-cover rounded-lg" />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={CATEGORIA_BADGE_VARIANT[aviso.categoria] || "default"}>
