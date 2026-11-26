@@ -187,3 +187,11 @@ export async function removerImagemAviso(id) {
   }
   await apiClient.delete(`/avisos/${id}/imagem`);
 }
+
+export async function obterImagemAvisoUrlBlob(id) {
+  if (useMocks) {
+    return null;
+  }
+  const { data } = await apiClient.get(`/avisos/${id}/imagem`, { responnseType: "blob"});
+  return URL.createObjectURL(data);
+}
