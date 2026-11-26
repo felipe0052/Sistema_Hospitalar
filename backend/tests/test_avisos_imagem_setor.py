@@ -1,9 +1,12 @@
+import io
+
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.services import aviso_service
 from app.storage.storage_service import LocalStorage
 
-PNG_PEQUENO = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+PNG_FALSO = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
 def _obter_headers(client: TestClient, email: str, senha: str) -> dict[str, str]:
@@ -15,6 +18,12 @@ def _obter_headers(client: TestClient, email: str, senha: str) -> dict[str, str]
 def _id_setor(client: TestClient, nome: str) -> int:
     setores = client.get("/api/v1/setores").json()
     return next(s["id_setor"] for s in setores if s["nome"] == nome)
+
+
+def _png_real() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (30, 120, 200)).save(buf, format="PNG")
+    return buf.getvalue
 
 
 def test_filtro_de_avisos_por_setor(client: TestClient):
@@ -74,7 +83,7 @@ def test_imagem_do_aviso(client: TestClient, tmp_path, monkeypatch):
     r_colab = client.post(
         f"/api/v1/avisos/{aviso['id_aviso']}/imagem",
         headers=h_colab,
-        files={"imagem": ("foto.png", PNG_PEQUENO, "image/png")},
+        files={"imagem": ("foto.png", _png_real, "image/png")},
     )
     assert r_colab.status_code == 403
 
@@ -84,19 +93,26 @@ def test_imagem_do_aviso(client: TestClient, tmp_path, monkeypatch):
         files={"imagem": ("foto.png", b"nao sou imagem", "image/png")},
     )
     assert r_txt.status_code == 415
+    
+    r_falso = client.post(
+        f"/api/v1/avisos/{aviso['id_aviso']}/imagem",
+        headers=h_mkt,
+        files={"imagem": ("foto.png", PNG_FALSO, "image/png")},
+    )
+    assert r_falso.status_code == 415
 
     r_ok = client.post(
         f"/api/v1/avisos/{aviso['id_aviso']}/imagem",
         headers=h_mkt,
-        files={"imagem": ("foto.png", PNG_PEQUENO, "image/png")},
+        files={"imagem": ("foto.png", _png_real, "image/png")},
     )
     assert r_ok.status_code == 200
     assert r_ok.json()["tem_imagem"] is True
 
     r_img = client.get(f"/api/v1/avisos/{aviso['id_aviso']}/imagem")
     assert r_img.status_code == 200
-    assert r_img.headers["content-type"] == "image/png"
-    assert r_img.content == PNG_PEQUENO
+    assert r_img.headers["content-type"] == "image/webp"
+    assert Image.open(io.BytesIO(r_img.content)).format == 'WEBP'
 
     r_del = client.delete(f"/api/v1/avisos/{aviso['id_aviso']}/imagem", headers=h_mkt)
     assert r_del.status_code == 204
