@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 from app.core.config import settings
 
@@ -28,7 +28,7 @@ def listar_avisos(
     pagina: int = Query(default=1, ge=1, description="Número da página"),
     tamanho: int = Query(default=20, ge=1, le=100, description="Itens por página (máx. 100)"),
     db: Session = Depends(get_db),
-    _usuario_atual: Usuario | None = Depends(get_optional_user),
+    usuario_atual: Usuario | None = Depends(get_optional_user),
 ) -> PaginadoAvisosResumoOut:
     """Lista apenas avisos vigentes com paginação e filtros (UC05)."""
     return aviso_service.listar_avisos(
@@ -39,6 +39,7 @@ def listar_avisos(
         pagina=pagina,
         tamanho=tamanho,
         id_setor=id_setor,
+        usuario_atual=usuario_atual,
     )
 
 

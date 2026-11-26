@@ -13,7 +13,9 @@ import {
   MiniCalendario,
   Skeleton,
 } from "../../components/ui";
+import ImagemAviso from "../../components/ui/ImagemAviso";
 import { useAuth } from "../../contexts/AuthContext";
+import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { formatarData } from "../../utils/date";
 
 const CATEGORIA_AVISO_LABELS = {
@@ -55,7 +57,7 @@ function formatarDataExtenso(data = new Date()) {
   }
 }
 
-function useAniversariantesMes(autenticado) {
+function useAniversariantesMes(autenticado, idUsuario) {
   const hoje = new Date();
   const [lista, setLista] = useState([]);
   useEffect(() => {
@@ -67,7 +69,7 @@ function useAniversariantesMes(autenticado) {
       .then((l) => setLista(l || []))
       .catch(() => setLista([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autenticado]);
+  }, [autenticado, idUsuario]);
   return lista;
 }
 
@@ -89,7 +91,7 @@ export default function Dashboard() {
   const [erro, setErro] = useState("");
   const [indiceDestaque, setIndiceDestaque] = useState(0);
   const [destaquePausado, setDestaquePausado] = useState(false);
-  const aniversariantesMes = useAniversariantesMes(autenticado);
+  const aniversariantesMes = useAniversariantesMes(autenticado, usuario?.id_usuario);
   const [diaAniv, setDiaAniv] = useState(null);
   const hojeCal = new Date();
   const diasComAniv = useMemo(() => new Set(aniversariantesMes.map((a) => a.dia)), [aniversariantesMes]);
@@ -100,30 +102,34 @@ export default function Dashboard() {
       .then((l) => setEventosMes(l || []))
       .catch(() => setEventosMes([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autenticado, usuario?.id_usuario]);
   const diasComEvento = useMemo(
     () => new Set(eventosMes.map((ev) => new Date(ev.data_inicio).getDate())),
     [eventosMes],
   );
   const eventosDoDiaSel = eventosMes.filter((ev) => new Date(ev.data_inicio).getDate() === diaAniv);
 
-  const carregarDashboard = useCallback(async () => {
-    setCarregando(true);
+  const carregarDashboard = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setCarregando(true);
     setErro("");
     try {
       const resposta = await obterDashboard();
       setDados(resposta || {});
-      setIndiceDestaque(0);
+      if (!silencioso) setIndiceDestaque(0);
     } catch (err) {
-      setErro(err?.mensagem || "Não foi possível carregar os dados do painel inicial.");
+      if (!silencioso) {
+        setErro(err?.mensagem || "Não foi possível carregar os dados do painel inicial.");
+      }
     } finally {
-      setCarregando(false);
+      if (!silencioso) setCarregando(false);
     }
   }, []);
 
   useEffect(() => {
     carregarDashboard();
-  }, [carregarDashboard]);
+  }, [carregarDashboard, autenticado, usuario?.id_usuario]);
+
+  useAutoAtualizacao(() => carregarDashboard({ silencioso: true }), { intervaloMs: 30000 });
 
   const saudacao = useMemo(() => obterSaudacaoHorario(), []);
   const dataAtualExtenso = useMemo(() => formatarDataExtenso(), []);
@@ -222,6 +228,9 @@ export default function Dashboard() {
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full destaque-banner__pill">
                       ★ Destaque Corporativo
                     </span>
+                    {destaqueAtual.setor && (
+                      <Badge variant="info">{destaqueAtual.setor.nome}</Badge>
+                    )}
                     {destaqueAtual.prioridade === "URGENTE" && (
                       <Badge variant="inativo">⚠ URGENTE</Badge>
                     )}
@@ -280,19 +289,29 @@ export default function Dashboard() {
                   key={destaqueAtual.id_aviso}
                   className="destaque-banner__conteudo flex-1 flex flex-col justify-between mt-3 space-y-3"
                 >
-                  <div className="space-y-2.5">
-                    <h2 className="text-lg md:text-xl font-bold text-[#1e293b] leading-snug">
-                      <Link
-                        to={`/avisos/${destaqueAtual.id_aviso}`}
-                        className="hover:underline text-[#1e293b]"
-                      >
-                        {destaqueAtual.titulo}
-                      </Link>
-                    </h2>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+                    {destaqueAtual.tem_imagem && (
+                      <ImagemAviso
+                        aviso={destaqueAtual}
+                        alt={destaqueAtual.titulo}
+                        prioritaria
+                        className="w-full sm:w-56 h-36 object-cover rounded-lg shrink-0 sm:order-2"
+                      />
+                    )}
+                    <div className="space-y-2.5 flex-1 min-w-0 sm:order-1">
+                      <h2 className="text-lg md:text-xl font-bold text-[#1e293b] leading-snug">
+                        <Link
+                          to={`/avisos/${destaqueAtual.id_aviso}`}
+                          className="hover:underline text-[#1e293b]"
+                        >
+                          {destaqueAtual.titulo}
+                        </Link>
+                      </h2>
 
-                    <p className="text-sm text-[#475569] leading-relaxed line-clamp-3">
-                      {destaqueAtual.resumo}
-                    </p>
+                      <p className="text-sm text-[#475569] leading-relaxed line-clamp-3">
+                        {destaqueAtual.resumo}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="pt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748b] destaque-banner__footer">
@@ -349,6 +368,7 @@ export default function Dashboard() {
                         <Badge variant={CATEGORIA_AVISO_BADGE_VARIANT[aviso.categoria] || "default"}>
                           {CATEGORIA_AVISO_LABELS[aviso.categoria] || aviso.categoria}
                         </Badge>
+                        {aviso.setor && <Badge variant="info">{aviso.setor.nome}</Badge>}
                         {aviso.prioridade === "URGENTE" && (
                           <Badge variant="inativo">⚠ URGENTE</Badge>
                         )}
@@ -359,16 +379,27 @@ export default function Dashboard() {
                       </span>
                     </div>
 
-                    <h3 className="text-sm font-bold text-[#1e293b]">
-                      <Link
-                        to={`/avisos/${aviso.id_aviso}`}
-                        className="hover:text-[#800020] transition-colors"
-                      >
-                        {aviso.titulo}
-                      </Link>
-                    </h3>
+                    <div className="flex items-start gap-3">
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <h3 className="text-sm font-bold text-[#1e293b]">
+                          <Link
+                            to={`/avisos/${aviso.id_aviso}`}
+                            className="hover:text-[#800020] transition-colors"
+                          >
+                            {aviso.titulo}
+                          </Link>
+                        </h3>
 
-                    <p className="text-xs text-[#64748b] leading-relaxed">{aviso.resumo}</p>
+                        <p className="text-xs text-[#64748b] leading-relaxed">{aviso.resumo}</p>
+                      </div>
+                      {aviso.tem_imagem && (
+                        <ImagemAviso
+                          aviso={aviso}
+                          alt={aviso.titulo}
+                          className="w-24 h-20 object-cover rounded-lg shrink-0"
+                        />
+                      )}
+                    </div>
                   </Card>
                 ))}
               </div>

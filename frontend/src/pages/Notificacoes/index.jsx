@@ -9,6 +9,7 @@ import {
 } from "../../api/notificacoes";
 import { Button, Card, EmptyState, ErrorBanner, Pagination, Skeleton, useToast } from "../../components/ui";
 import { tempoRelativo } from "../../components/layout/NotificacoesSino";
+import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 
 const TAMANHO = 15;
 
@@ -21,21 +22,23 @@ export default function Notificacoes() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
+  const carregar = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setCarregando(true);
     setErro("");
     try {
       setDados(await listarNotificacoes({ pagina, tamanho: TAMANHO, apenasNaoLidas }));
     } catch (err) {
-      setErro(err?.mensagem || "Não foi possível carregar as notificações.");
+      if (!silencioso) setErro(err?.mensagem || "Não foi possível carregar as notificações.");
     } finally {
-      setCarregando(false);
+      if (!silencioso) setCarregando(false);
     }
   }, [pagina, apenasNaoLidas]);
 
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  useAutoAtualizacao(() => carregar({ silencioso: true }), { intervaloMs: 15000 });
 
   async function abrir(n) {
     if (!n.lida) {

@@ -9,9 +9,8 @@ import {
   listarAvisosGestao,
   obterAviso,
   removerImagemAviso,
-  urlImagemAviso,
-  obterImagemAvisoUrlBlob,
 } from "../../api/avisos";
+import ImagemAviso from "../../components/ui/ImagemAviso";
 import { listarSetores } from "../../api/setores";
 import {
   Badge,
@@ -31,6 +30,7 @@ import {
   useToast,
 } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
+import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { formatarData, formatarDataHora } from "../../utils/date";
 
 const CATEGORIAS_CHIPS = [
@@ -87,49 +87,10 @@ function obterHojeIsoLocal() {
   return `${ano}-${mes}-${dia}`;
 }
 
-function ImagemAviso({ aviso, alt, className, prioritaria = false }) {
-  const [src, setSrc] = useState(null);
-  const precisaToken = Boolean(aviso?.expirado);
-
-  useEffect(() => {
-    if (!aviso?.tem_imagem) {
-      setSrc(null);
-      return undefined;
-    }
-    if (!precisaToken) {
-      setSrc(urlImagemAviso(aviso));
-      return undefined;
-    }
-    let cancelado = false;
-    let urlBlob = null;
-    obterImagemAvisoUrlBlob(aviso.id_aviso)
-      .then((url) => {
-        if (cancelado) {
-          if (url) URL.revokeObjectURL(url);
-          return;
-        }
-        urlBlob = url;
-        setSrc(url);
-      })
-      .catch(() => setSrc(null));
-    return () => {
-      cancelado = true;
-      if (urlBlob) URL.revokeObjectURL(urlBlob);
-    };
-  }, [aviso, precisaToken]);
-
-  if (!src) return null;
-  return (
-    <img src={src} alt={alt} className={className}
-      loading={prioritaria ? undefined : "lazy"} decoding="async" 
-    />
-  );
-}
-
 export default function Avisos() {
   const { id: idParam } = useParams();
   const navigate = useNavigate();
-  const { autenticado, temPerfil } = useAuth();
+  const { usuario, autenticado, temPerfil } = useAuth();
   const podeGerir = autenticado && temPerfil("ADMIN", "RH", "MARKETING");
   const { sucesso, erro: toastErro } = useToast();
 
@@ -194,8 +155,8 @@ useEffect(() => {
       .catch(() => {});
   }, []);
 
-  const carregarMural = useCallback(async () => {
-    setCarregandoLista(true);
+  const carregarMural = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setCarregandoLista(true);
     setErroLista("");
     try {
       const params = {
@@ -218,9 +179,9 @@ useEffect(() => {
       setTotal(resLista.total || 0);
       setDestaques(resDestaques.itens || []);
     } catch (err) {
-      setErroLista(err?.mensagem || "Não foi possível carregar os avisos do mural.");
+      if (!silencioso) setErroLista(err?.mensagem || "Não foi possível carregar os avisos do mural.");
     } finally {
-      setCarregandoLista(false);
+      if (!silencioso) setCarregandoLista(false);
     }
   }, [busca, categoriaAtiva, incluirExpirados, pagina, podeGerir, setorFiltro, tamanho]);
 
@@ -239,12 +200,26 @@ useEffect(() => {
   }, []);
 
   useEffect(() => {
+    if (!podeGerir && incluirExpirados) {
+      setIncluirExpirados(false);
+    }
+  }, [podeGerir, incluirExpirados]);
+
+  useEffect(() => {
     if (idParam) {
       carregarDetalhe(idParam);
     } else {
       carregarMural();
     }
-  }, [idParam, carregarDetalhe, carregarMural]);
+  }, [idParam, carregarDetalhe, carregarMural, autenticado, usuario?.id_usuario]);
+
+  useAutoAtualizacao(
+    () => {
+      if (idParam) carregarDetalhe(idParam);
+      else carregarMural({ silencioso: true });
+    },
+    { intervaloMs: 30000, ativo: !modalFormOpen },
+  );
 
   const handleBusca = useCallback((termo) => {
     setBusca((atual) => {
@@ -521,7 +496,7 @@ useEffect(() => {
 
             {avisoDetalhe.tem_imagem && (
               <ImagemAviso aviso={avisoDetalhe} alt={avisoDetalhe.titulo}
-                className="w-full max-h-[420px] object-cover rounded-lg" prioritaria />
+                className="max-w-full w-auto h-auto max-h-[75vh] object-contain mx-auto rounded-lg" prioritaria />
             )}
 
             <div

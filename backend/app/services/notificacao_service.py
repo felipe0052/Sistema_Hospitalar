@@ -7,11 +7,12 @@ Sem push/e-mail: o front consulta a contagem por polling.
 import logging
 from datetime import date, datetime, time
 
-from sqlalchemy import and_, func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import NaoEncontrado
+from app.models.aviso import Aviso
 from app.models.evento import Evento
 from app.models.notificacao import Notificacao, NotificacaoLida
 from app.models.usuario import Usuario
@@ -109,6 +110,17 @@ def _consulta_visiveis(db: Session, usuario: Usuario):
         .join(Usuario, Usuario.id_usuario == usuario.id_usuario)
         .filter(Notificacao.data_criacao >= Usuario.data_criacao)
     )
+    if usuario.perfil not in ("ADMIN", "RH", "MARKETING"):
+        query = query.outerjoin(
+            Aviso,
+            and_(Notificacao.tipo == "NOTICIA", Aviso.id_aviso == Notificacao.id_referencia),
+        )
+        if usuario.id_setor is not None:
+            query = query.filter(
+                or_(Notificacao.tipo != "NOTICIA", Aviso.id_setor.is_(None), Aviso.id_setor == usuario.id_setor)
+            )
+        else:
+            query = query.filter(or_(Notificacao.tipo != "NOTICIA", Aviso.id_setor.is_(None)))
     return query
 
 

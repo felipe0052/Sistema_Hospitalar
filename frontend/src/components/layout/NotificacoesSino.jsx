@@ -8,9 +8,11 @@ import {
   marcarNotificacaoLida,
   marcarTodasNotificacoesLidas,
 } from "../../api/notificacoes";
+import { useAuth } from "../../contexts/AuthContext";
+import { notificarNovaAtualizacao, useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { useToast } from "../ui";
 
-const INTERVALO_POLLING_MS = 60000;
+const INTERVALO_POLLING_MS = 15000;
 
 export function tempoRelativo(iso) {
   if (!iso) return "";
@@ -27,6 +29,7 @@ export function tempoRelativo(iso) {
 export function NotificacoesSino() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { autenticado, usuario } = useAuth();
   const { info: toastInfo } = useToast();
   const [aberto, setAberto] = useState(false);
   const [total, setTotal] = useState(0);
@@ -34,14 +37,7 @@ export function NotificacoesSino() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const raizRef = useRef(null);
-
-  const atualizarContagem = useCallback(async () => {
-    try {
-      setTotal(await contarNaoLidas());
-    } catch {
-      /* contador é opcional: falha de rede não deve interromper a navegação */
-    }
-  }, []);
+  const totalAnteriorRef = useRef(null);
 
   const carregarLista = useCallback(async () => {
     setCarregando(true);
@@ -56,15 +52,42 @@ export function NotificacoesSino() {
     }
   }, []);
 
-  // Polling a cada 60 s e ao trocar de rota
+  const atualizarContagem = useCallback(async () => {
+    if (!autenticado) return;
+    try {
+      const novoTotal = await contarNaoLidas();
+      const anterior = totalAnteriorRef.current;
+      totalAnteriorRef.current = novoTotal;
+      setTotal(novoTotal);
+      if (anterior !== null && novoTotal > anterior) {
+        notificarNovaAtualizacao();
+        if (aberto) carregarLista();
+      }
+    } catch {
+      /* contador é opcional: falha de rede não deve interromper a navegação */
+    }
+  }, [autenticado, aberto, carregarLista]);
+
+  useEffect(() => {
+    totalAnteriorRef.current = null;
+    if (!autenticado) {
+      setTotal(0);
+      setItens([]);
+      setAberto(false);
+      return;
+    }
+    atualizarContagem();
+  }, [autenticado, usuario?.id_usuario, atualizarContagem]);
+
+  // Atualiza ao trocar de rota
   useEffect(() => {
     atualizarContagem();
   }, [atualizarContagem, location.pathname]);
 
-  useEffect(() => {
-    const timer = setInterval(atualizarContagem, INTERVALO_POLLING_MS);
-    return () => clearInterval(timer);
-  }, [atualizarContagem]);
+  useAutoAtualizacao(atualizarContagem, {
+    intervaloMs: INTERVALO_POLLING_MS,
+    ativo: autenticado,
+  });
 
   // Esc fecha; clique fora fecha
   useEffect(() => {

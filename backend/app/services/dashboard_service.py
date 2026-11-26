@@ -89,11 +89,16 @@ def obter_resumo_aniversariantes_dashboard(
     return aniversariantes_hoje, total_mes
 
 
-def obter_dashboard(db: Session, incluir_aniversariantes: bool = True) -> DashboardOut:
+def obter_dashboard(
+    db: Session,
+    incluir_aniversariantes: bool = True,
+    usuario_atual: Usuario | None = None,
+) -> DashboardOut:
     avisos_destaque, ultimos_avisos = aviso_service.listar_destaques_e_ultimos_dashboard(
         db=db,
         limite_destaques=5,
         limite_ultimos=5,
+        usuario_atual=usuario_atual,
     )
     proximos_eventos = evento_service.listar_proximos_eventos_dashboard(db=db, limite=5)
     if incluir_aniversariantes:

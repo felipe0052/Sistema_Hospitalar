@@ -192,6 +192,6 @@ export async function obterImagemAvisoUrlBlob(id) {
   if (useMocks) {
     return null;
   }
-  const { data } = await apiClient.get(`/avisos/${id}/imagem`, { responnseType: "blob"});
+  const { data } = await apiClient.get(`/avisos/${id}/imagem`, { responseType: "blob" });
   return URL.createObjectURL(data);
 }

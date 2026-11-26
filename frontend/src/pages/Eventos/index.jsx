@@ -31,6 +31,7 @@ import {
   useToast,
 } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
+import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { formatarData } from "../../utils/date";
 
 const CATEGORIAS_EVENTO_CHIPS = [
@@ -254,8 +255,8 @@ export default function Eventos() {
       .catch(() => {});
   }, []);
 
-  const carregarEventos = useCallback(async () => {
-    setCarregando(true);
+  const carregarEventos = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setCarregando(true);
     setErroLista("");
     try {
       const params = {
@@ -270,15 +271,17 @@ export default function Eventos() {
       const lista = await listarEventos(params);
       setEventos(lista || []);
     } catch (err) {
-      setErroLista(err?.mensagem || "Não foi possível carregar os eventos.");
+      if (!silencioso) setErroLista(err?.mensagem || "Não foi possível carregar os eventos.");
     } finally {
-      setCarregando(false);
+      if (!silencioso) setCarregando(false);
     }
   }, [abaAtiva, anoCalendario, busca, categoriaFiltro, mesCalendario, setorFiltro]);
 
   useEffect(() => {
     carregarEventos();
-  }, [carregarEventos]);
+  }, [carregarEventos, autenticado]);
+
+  useAutoAtualizacao(() => carregarEventos({ silencioso: true }), { intervaloMs: 30000 });
 
   // Aniversariantes do mês exibido no calendário (apenas para usuários autenticados)
   const [aniversariantes, setAniversariantes] = useState([]);

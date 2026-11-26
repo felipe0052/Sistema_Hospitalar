@@ -28,6 +28,9 @@ DECLARE
         END IF;
     END;
 BEGIN
+    -- Colunas usadas pelo backend atual (models/aviso.py).
+    adicionar_coluna('IMAGEM_CAMINHO', 'VARCHAR2(300)');
+    adicionar_coluna('IMAGEM_MIME', 'VARCHAR2(50)');
     -- Chave BASE no storage (ex.: avisos/12/3f9a...); as variantes capa/miniatura sao derivadas dela.
     adicionar_coluna('IMAGEM_CHAVE', 'VARCHAR2(300)');
     -- Texto alternativo da imagem (acessibilidade).

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { listarRamaisPorAndar } from "../../api/diretorio";
-import { listarEventos } from "../../api/eventos";
 import {
   atualizarContatoOnboarding,
   atualizarItemOnboarding,
@@ -28,13 +27,11 @@ import {
   useToast,
 } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
-import { formatarDataHora } from "../../utils/date";
 
 const ABAS = [
   { id: "checklist", label: "✅ Checklist" },
   { id: "mapa", label: "🗺️ Mapa do Hospital" },
   { id: "contatos", label: "📞 Quem Procurar" },
-  { id: "treinamentos", label: "🎓 Primeiros Treinamentos" },
 ];
 
 const ITEM_VAZIO = { tipo: "CHECKLIST", titulo: "", descricao: "", ordem: "1" };
@@ -136,10 +133,6 @@ export default function Onboarding() {
 
   const [setores, setSetores] = useState([]);
 
-  const [treinamentos, setTreinamentos] = useState([]);
-  const [carregandoTreinamentos, setCarregandoTreinamentos] = useState(false);
-  const [erroTreinamentos, setErroTreinamentos] = useState("");
-
   const [modalItemOpen, setModalItemOpen] = useState(false);
   const [itemEditando, setItemEditando] = useState(null);
   const [formItem, setFormItem] = useState(ITEM_VAZIO);
@@ -182,28 +175,9 @@ export default function Onboarding() {
     }
   }, []);
 
-  const carregarTreinamentos = useCallback(async () => {
-    setCarregandoTreinamentos(true);
-    setErroTreinamentos("");
-    try {
-      const lista = await listarEventos({ categoria: "TREINAMENTO" });
-      setTreinamentos(Array.isArray(lista) ? lista : []);
-    } catch (err) {
-      setErroTreinamentos(err?.mensagem || "Não foi possível carregar os treinamentos.");
-    } finally {
-      setCarregandoTreinamentos(false);
-    }
-  }, []);
-
   useEffect(() => {
     carregar();
   }, [carregar]);
-
-  useEffect(() => {
-    if (abaAtiva === "treinamentos") {
-      carregarTreinamentos();
-    }
-  }, [abaAtiva, carregarTreinamentos]);
 
   useEffect(() => {
     if (abaAtiva === "mapa" && andares.length === 0 && !erroMapa) {
@@ -504,55 +478,6 @@ export default function Onboarding() {
     );
   }
 
-  function renderTreinamentos() {
-    if (erroTreinamentos) {
-      return <ErrorBanner message={erroTreinamentos} onRetry={carregarTreinamentos} />;
-    }
-    return (
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-          <div>
-            <h2 className="text-base font-bold text-[#800020]">Primeiros Treinamentos</h2>
-            <p className="text-xs text-[#64748b] mt-0.5">
-              Próximos treinamentos da agenda do hospital. Participe dos que forem do seu setor.
-            </p>
-          </div>
-          <Link to="/eventos" className="text-xs font-semibold text-[#800020] hover:underline">
-            Ver agenda completa →
-          </Link>
-        </div>
-
-        {carregandoTreinamentos ? (
-          <div className="space-y-2" aria-busy="true">
-            <Skeleton height="44px" width="100%" />
-            <Skeleton height="44px" width="100%" />
-          </div>
-        ) : treinamentos.length === 0 ? (
-          <EmptyState
-            title="Nenhum treinamento agendado"
-            description="Quando o RH cadastrar treinamentos na agenda de eventos, eles aparecem aqui."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {treinamentos.map((ev) => (
-              <div
-                key={ev.id_evento}
-                className="rounded-xl border bg-slate-50 border-slate-200 p-3.5 space-y-1.5"
-              >
-                <div className="text-sm font-semibold text-[#1e293b]">{ev.titulo}</div>
-                <div className="text-xs text-[#475569]">{formatarDataHora(ev.data_inicio)}</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {ev.local && <span className="text-xs text-[#64748b]">📍 {ev.local}</span>}
-                  {ev.setor && <Badge variant="default">{ev.setor.nome}</Badge>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-    );
-  }
-
   function renderContatos() {
     const contatos = dados?.contatos || [];
     return (
@@ -633,7 +558,7 @@ export default function Onboarding() {
         <div>
           <h1 className="text-xl font-bold text-[#1e293b]">Onboarding do Colaborador</h1>
           <p className="text-sm text-[#64748b] mt-0.5">
-            Seu guia de integração: checklist, mapa do hospital, contatos de referência e treinamentos
+            Seu guia de integração: checklist, mapa do hospital e contatos de referência
           </p>
         </div>
 
@@ -722,7 +647,6 @@ export default function Onboarding() {
           {abaAtiva === "checklist" && renderListaItens(dados?.checklist || [])}
           {abaAtiva === "mapa" && renderMapa()}
           {abaAtiva === "contatos" && renderContatos()}
-          {abaAtiva === "treinamentos" && renderTreinamentos()}
         </>
       )}
 

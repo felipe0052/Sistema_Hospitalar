@@ -33,6 +33,7 @@ import {
   useToast,
 } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
+import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { formatarData } from "../../utils/date";
 
 const TAMANHO = 9;
@@ -229,8 +230,8 @@ export default function Reconhecimentos() {
   const [recusando, setRecusando] = useState(null);
   const [processando, setProcessando] = useState(false);
 
-  const carregarMural = useCallback(async () => {
-    setCarregando(true);
+  const carregarMural = useCallback(async ({ silencioso = false } = {}) => {
+    if (!silencioso) setCarregando(true);
     setErroLista("");
     try {
       const dados = await listarReconhecimentos({
@@ -243,9 +244,9 @@ export default function Reconhecimentos() {
       });
       setLista(dados);
     } catch (err) {
-      setErroLista(err?.mensagem || "Não foi possível carregar os reconhecimentos.");
+      if (!silencioso) setErroLista(err?.mensagem || "Não foi possível carregar os reconhecimentos.");
     } finally {
-      setCarregando(false);
+      if (!silencioso) setCarregando(false);
     }
   }, [tipo, setor, alvoTipo, idColaborador, pagina]);
 
@@ -269,6 +270,8 @@ export default function Reconhecimentos() {
   useEffect(() => {
     carregarMural();
   }, [carregarMural]);
+
+  useAutoAtualizacao(() => carregarMural({ silencioso: true }), { intervaloMs: 30000 });
 
   useEffect(() => {
     listarSetores()

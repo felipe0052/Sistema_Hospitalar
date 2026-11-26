@@ -20,5 +20,5 @@ def obter_dashboard(
     Inclui destaques, últimos avisos, próximos eventos e, para usuários logados, aniversariantes (§7.10).
     """
     if usuario_atual is None:
-        return dashboard_service.obter_dashboard(db, incluir_aniversariantes=False)
-    return dashboard_service.obter_dashboard(db)
+        return dashboard_service.obter_dashboard(db, incluir_aniversariantes=False, usuario_atual=None)
+    return dashboard_service.obter_dashboard(db, usuario_atual=usuario_atual)

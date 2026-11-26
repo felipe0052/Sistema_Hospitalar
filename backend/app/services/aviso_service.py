@@ -75,6 +75,8 @@ def _aplicar_filtros_comuns(
     destaque: bool | None = None,
     apenas_vigentes: bool = True,
     id_setor: int | None = None,
+    usuario: Usuario | None = None,
+    aplicar_escopo_setor: bool = False,
 ):
     hoje = date.today()
     if apenas_vigentes:
@@ -84,6 +86,15 @@ def _aplicar_filtros_comuns(
                 Aviso.data_expiracao >= hoje,
             )
         )
+
+    if aplicar_escopo_setor:
+        if usuario is None:
+            query = query.filter(Aviso.id_setor.is_(None))
+        elif usuario.perfil not in PERFIS_GESTAO_AVISOS:
+            if usuario.id_setor is not None:
+                query = query.filter(or_(Aviso.id_setor.is_(None), Aviso.id_setor == usuario.id_setor))
+            else:
+                query = query.filter(Aviso.id_setor.is_(None))
 
     if busca and busca.strip():
         termo = f"%{busca.strip()}%"
@@ -115,6 +126,7 @@ def listar_avisos(
     pagina: int = 1,
     tamanho: int = 20,
     id_setor: int | None = None,
+    usuario_atual: Usuario | None = None,
 ) -> PaginadoAvisosResumoOut:
     query = db.query(Aviso).options(joinedload(Aviso.autor), joinedload(Aviso.setor))
     query = _aplicar_filtros_comuns(
@@ -124,6 +136,8 @@ def listar_avisos(
         destaque=destaque,
         apenas_vigentes=True,
         id_setor=id_setor,
+        usuario=usuario_atual,
+        aplicar_escopo_setor=True,
     )
 
     total = query.count()
@@ -191,6 +205,9 @@ def obter_aviso(db: Session, id_aviso: int, usuario_atual: Usuario | None = None
     eh_gestor = usuario_atual is not None and usuario_atual.perfil in PERFIS_GESTAO_AVISOS
     if _eh_expirado(aviso) and not eh_gestor:
         raise NaoEncontrado("Aviso não encontrado.")
+    if not eh_gestor and aviso.id_setor is not None:
+        if usuario_atual is None or usuario_atual.id_setor != aviso.id_setor:
+            raise NaoEncontrado("Aviso não encontrado.")
 
     return converter_para_out(aviso)
 
@@ -313,6 +330,9 @@ def abrir_imagem_aviso(
     expirado = _eh_expirado(aviso)
     if expirado and not eh_gestor:
         raise NaoEncontrado("Imagem não encontrada.")
+    if not eh_gestor and aviso.id_setor is not None:
+        if usuario_atual is None or usuario_atual.id_setor != aviso.id_setor:
+            raise NaoEncontrado("Imagem não encontrada.")
 
     try:
         conteudo = get_storage_service().abrir(aviso.imagem_caminho)
@@ -323,7 +343,8 @@ def abrir_imagem_aviso(
 
     # O nome do arquivo tem um UUID novo a cada upload, então serve como versão da imagem
     etag = f'"{PurePosixPath(aviso.imagem_caminho).stem}"'
-    return conteudo, aviso.imagem_mime or imagem_service.MIME_WEBP, etag, not expirado
+    publico = not expirado and aviso.id_setor is None
+    return conteudo, aviso.imagem_mime or imagem_service.MIME_WEBP, etag, publico
 
 
 def remover_imagem_aviso(db: Session, id_aviso: int) -> None:
@@ -344,11 +365,14 @@ def listar_destaques_e_ultimos_dashboard(
     db: Session,
     limite_destaques: int = 5,
     limite_ultimos: int = 5,
+    usuario_atual: Usuario | None = None,
 ) -> tuple[list[AvisoResumo], list[AvisoResumo]]:
     """Retorna os avisos vigentes em destaque e os mais recentes para o Dashboard (S2-T3)."""
     base_query = _aplicar_filtros_comuns(
         db.query(Aviso).options(joinedload(Aviso.autor), joinedload(Aviso.setor)),
         apenas_vigentes=True,
+        usuario=usuario_atual,
+        aplicar_escopo_setor=True,
     )
 
     destaques = (
