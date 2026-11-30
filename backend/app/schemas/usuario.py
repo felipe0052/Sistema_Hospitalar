@@ -41,6 +41,8 @@ def validar_regra_senha(senha: str) -> str:
     """Regra de senha (§9 e S1-T4): mínimo 8 caracteres, pelo menos 1 letra e 1 número."""
     if len(senha) < 8:
         raise ValueError("A senha deve ter no mínimo 8 caracteres.")
+    if len(senha.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter no máximo 72 caracteres.")
     if not _TEM_LETRA.search(senha) or not _TEM_NUMERO.search(senha):
         raise ValueError("A senha deve conter pelo menos 1 letra e 1 número.")
     return senha

@@ -465,3 +465,90 @@ def test_modo_visitante_restricoes_e_telas_publicas_a1(client: TestClient):
     assert dados_dash["total_aniversariantes_mes"] == 0
 
 
+
+
+def test_login_ignora_x_forwarded_for_e_bloqueia_mesmo_trocando_ip(client: TestClient):
+    auth_service.limpar_tentativas_login()
+    for i in range(5):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "rh@decos.com.br", "senha": "errada123"},
+            headers={"X-Forwarded-For": f"10.0.0.{i}"},
+        )
+        assert res.status_code == 401
+
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "rh@decos.com.br", "senha": "errada123"},
+        headers={"X-Forwarded-For": "10.0.0.99"},
+    )
+    assert res.status_code == 429
+    auth_service.limpar_tentativas_login()
+
+
+def test_login_email_inexistente_tambem_confere_hash(client: TestClient):
+    auth_service.limpar_tentativas_login()
+    with patch("app.services.auth_service.verificar_senha", return_value=False) as verificar:
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "naoexiste@decos.com.br", "senha": "qualquer123"},
+        )
+    assert res.status_code == 401
+    assert verificar.call_count == 1
+    auth_service.limpar_tentativas_login()
+
+
+def test_respostas_de_usuario_nao_expoem_senha_nem_hash(client: TestClient):
+    headers = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    respostas = [
+        client.post("/api/v1/auth/login", json={"email": "admin@decos.com.br", "senha": "Admin@123"}),
+        client.get("/api/v1/auth/me", headers=headers),
+        client.get("/api/v1/usuarios", headers=headers),
+        client.get("/api/v1/usuarios/1", headers=headers),
+    ]
+    for res in respostas:
+        assert res.status_code == 200
+        assert "senha" not in res.text.lower()
+        assert "$2b$" not in res.text
+
+
+def test_senha_maior_que_72_bytes_retorna_422(client: TestClient):
+    headers = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    res = client.post(
+        "/api/v1/usuarios",
+        headers=headers,
+        json={"nome": "Senha Longa", "email": "longa@decos.com.br", "senha": "a1" + "b" * 90},
+    )
+    assert res.status_code == 422
+
+
+def test_trocar_email_invalida_sessao_antiga(client: TestClient):
+    headers_admin = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    headers_colab = _obter_headers(client, "colaborador@decos.com.br", "Colab@123")
+    me = client.get("/api/v1/auth/me", headers=headers_colab).json()
+
+    res = client.put(
+        f"/api/v1/usuarios/{me['id_usuario']}",
+        headers=headers_admin,
+        json={"nome": me["nome"], "email": "colaborador.novo@decos.com.br"},
+    )
+    assert res.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers_colab).status_code == 401
+
+
+def test_jwt_secret_padrao_bloqueado_em_producao():
+    from app.core.config import Settings, verificar_segredo_jwt
+
+    producao = Settings(CORS_ORIGINS="https://site.vercel.app", JWT_SECRET="troque-por-um-valor-grande-e-aleatorio")
+    with pytest.raises(RuntimeError):
+        verificar_segredo_jwt(producao)
+
+    curto = Settings(CORS_ORIGINS="https://site.vercel.app", JWT_SECRET="curto")
+    with pytest.raises(RuntimeError):
+        verificar_segredo_jwt(curto)
+
+    forte = Settings(CORS_ORIGINS="https://site.vercel.app", JWT_SECRET="x" * 48)
+    verificar_segredo_jwt(forte)
+
+    local = Settings(CORS_ORIGINS="http://localhost:5173", JWT_SECRET="troque-por-um-valor-grande-e-aleatorio")
+    verificar_segredo_jwt(local)

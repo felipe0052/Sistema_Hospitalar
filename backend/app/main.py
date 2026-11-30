@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401
-from app.core.config import settings
+from app.core.config import settings, verificar_segredo_jwt
 from app.core.database import Base, engine, get_db
 from app.core.exceptions import registrar_exception_handlers
 from app.routers import api_router
@@ -20,14 +20,17 @@ if settings.DATABASE_URL.startswith("sqlite"):
 
         executar_seed()
 
+verificar_segredo_jwt(settings)
+
 Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
     title="Intranet Hospitalar Decós Corporativa — API",
     description="API REST para autenticação, controle de acesso e módulos corporativos do Hospital Decós.",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if settings.em_producao else "/docs",
+    redoc_url=None if settings.em_producao else "/redoc",
+    openapi_url=None if settings.em_producao else "/openapi.json",
 )
 
 app.add_middleware(

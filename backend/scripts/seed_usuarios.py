@@ -1,5 +1,6 @@
 """Script de seed de setores base, usuários de teste, avisos e eventos (§9 do Contexto Global, S1-T3 e S2-T4)."""
 
+import os
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func
@@ -95,6 +96,16 @@ USUARIOS_TESTE = [
         "data_nascimento": date(1991, 1, 30),
     },
 ]
+
+
+def senha_do_seed(senha_padrao: str) -> str:
+    if not settings.em_producao:
+        return senha_padrao
+    senha = os.getenv("SEED_SENHA", "")
+    if len(senha) < 12:
+        raise RuntimeError("Em produção defina a variável SEED_SENHA com no mínimo 12 caracteres antes de rodar o seed.")
+    return senha
+
 
 # ~25 colaboradores fictícios distribuídos pelos setores do Hospital Decós
 COLABORADORES_FICTICIOS = [
@@ -659,8 +670,8 @@ def executar_seed() -> None:
             email_norm = dados["email"].lower()
             usuario = db.query(Usuario).filter(func.lower(Usuario.email) == email_norm).first()
             id_setor = mapa_setores.get(dados["setor"])
-            senha_hash = gerar_hash_senha(dados["senha"])
             if usuario is None:
+                senha_hash = gerar_hash_senha(senha_do_seed(dados["senha"]))
                 usuario = Usuario(
                     nome=dados["nome"],
                     email=email_norm,
@@ -676,7 +687,6 @@ def executar_seed() -> None:
                 db.flush()
             else:
                 usuario.nome = dados["nome"]
-                usuario.senha_hash = senha_hash
                 usuario.id_setor = id_setor
                 usuario.cargo = dados["cargo"]
                 usuario.data_nascimento = dados["data_nascimento"]
@@ -685,7 +695,7 @@ def executar_seed() -> None:
             mapa_usuarios[email_norm] = usuario.id_usuario
 
         # 3. Cria os ~25 colaboradores fictícios (senha padrão: Colab@123)
-        hash_padrao_colab = gerar_hash_senha("Colab@123")
+        hash_padrao_colab = gerar_hash_senha(senha_do_seed("Colab@123"))
         for nome, email, cargo, nome_setor, data_nasc in COLABORADORES_FICTICIOS:
             email_norm = email.lower()
             existente = db.query(Usuario).filter(func.lower(Usuario.email) == email_norm).first()

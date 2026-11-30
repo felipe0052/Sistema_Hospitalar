@@ -185,6 +185,8 @@ npm run dev
 
 O script `python -m scripts.seed_usuarios` configura os seguintes perfis padrão para homologação das regras de negócio e controle de permissões:
 
+> ⚠️ Essas senhas são só para desenvolvimento local. Em produção (site com `https://` no `CORS_ORIGINS`) o seed usa a senha da variável `SEED_SENHA` e não sobrescreve a senha de usuários que já existem. Nunca use essas senhas no servidor.
+
 | Perfil | E-mail | Senha | Status | Permissões Principais |
 | :--- | :--- | :--- | :---: | :--- |
 | **Administrador** | `admin@decos.com.br` | `Admin@123` | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.escopo import listar_setores_liderados
 from app.core.exceptions import MuitasTentativas, NaoAutorizado
-from app.core.security import criar_token, verificar_senha
+from app.core.security import criar_token, gerar_hash_senha, verificar_senha
 from app.models.usuario import Usuario
 from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.usuario import SetorLideradoOut, UsuarioOut
@@ -14,6 +14,7 @@ from app.schemas.usuario import SetorLideradoOut, UsuarioOut
 MSG_LOGIN_INVALIDO = "E-mail ou senha inválidos. Procure o ADMIN."
 MAX_TENTATIVAS_LOGIN = 5
 JANELA_BLOQUEIO_MINUTOS = 15
+HASH_FALSO = gerar_hash_senha("usuario-inexistente-123")
 
 _lock_tentativas = threading.Lock()
 _tentativas_falhas: dict[str, list[datetime]] = {}
@@ -85,11 +86,10 @@ def login(
         .first()
     )
 
-    if (
-        usuario is None
-        or not verificar_senha(dados.senha, usuario.senha_hash)
-        or usuario.status == "INATIVO"
-    ):
+    hash_conferido = usuario.senha_hash if usuario is not None else HASH_FALSO
+    senha_ok = verificar_senha(dados.senha, hash_conferido)
+
+    if usuario is None or not senha_ok or usuario.status == "INATIVO":
         _registrar_falha_login(chave, instante)
         raise NaoAutorizado(MSG_LOGIN_INVALIDO)
 

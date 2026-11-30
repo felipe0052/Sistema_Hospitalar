@@ -154,12 +154,16 @@ def atualizar_usuario(db: Session, id_usuario: int, dados: UsuarioUpdate, autor:
     _validar_setor(db, dados.id_setor)
 
     trocou_setor = dados.id_setor != usuario.id_setor
+    trocou_email = email_norm != (usuario.email or "").lower()
     usuario.nome = dados.nome.strip()
     usuario.email = email_norm
     usuario.data_nascimento = dados.data_nascimento
     usuario.cargo = dados.cargo
     usuario.id_setor = dados.id_setor
     usuario.data_atualizacao = datetime.now(UTC)
+
+    if trocou_email:
+        usuario.versao_token = (usuario.versao_token or 0) + 1
 
     if trocou_setor:
         db.query(Setor).filter(Setor.id_lider == usuario.id_usuario).update(

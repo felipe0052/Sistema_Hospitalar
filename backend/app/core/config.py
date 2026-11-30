@@ -40,5 +40,21 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
+    @property
+    def em_producao(self) -> bool:
+        return "https://" in self.CORS_ORIGINS
+
+
+SEGREDOS_JWT_PADRAO = (
+    "troque-por-um-valor-grande-e-aleatorio",
+    "intranet-decos-jwt-secret-key-2026-corporativo-seguro",
+)
+
+
+def verificar_segredo_jwt(config: Settings) -> None:
+    segredo_fraco = config.JWT_SECRET in SEGREDOS_JWT_PADRAO or len(config.JWT_SECRET) < 32
+    if config.em_producao and segredo_fraco:
+        raise RuntimeError("JWT_SECRET padrão ou fraco em produção. Gere um valor novo e aleatório no servidor.")
+
 
 settings = Settings()
