@@ -26,8 +26,9 @@ app = FastAPI(
     title="Intranet Hospitalar Decós Corporativa — API",
     description="API REST para autenticação, controle de acesso e módulos corporativos do Hospital Decós.",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if settings.em_producao else "/docs",
+    redoc_url=None if settings.em_producao else "/redoc",
+    openapi_url=None if settings.em_producao else "/openapi.json",
 )
 
 app.add_middleware(
@@ -46,6 +47,9 @@ async def adicionar_headers_seguranca(request: Request, call_next) -> Response:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.em_producao:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
 

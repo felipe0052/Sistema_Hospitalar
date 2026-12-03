@@ -97,7 +97,7 @@ cd Sistema_Hospitalar
 docker compose up -d oracle
 ```
 - Aguarde o container inicializar e ficar saudável (`healthy`). Verifique com: `docker compose ps`.
-- **Parâmetros de Conexão (DBeaver / VS Code):** Host `localhost`, Porta `1521`, Service Name `FREEPDB1`, Usuário `decos`, Senha `decos123`.
+- **Parâmetros de Conexão (DBeaver / VS Code):** Host `localhost`, Porta `1521`, Service Name `FREEPDB1`, Usuário `decos`, Senha: o valor de `DB_PASSWORD` do seu `.env`.
 
 #### Passo 2 — Configurar e Iniciar o Back-end (FastAPI)
 
@@ -181,17 +181,19 @@ npm run dev
 
 ---
 
-### 1.4. Credenciais de Teste (Criadas pelo Seed)
+### 1.4. Usuários de Teste (Criados pelo Seed)
+
+> As senhas de desenvolvimento ficam somente em `backend/scripts/seed_usuarios.py` (ou nas variáveis `SEED_SENHA_*`). Nunca rode o seed em produção — ele é bloqueado quando `APP_ENV=production`.
 
 O script `python -m scripts.seed_usuarios` configura os seguintes perfis padrão para homologação das regras de negócio e controle de permissões:
 
-| Perfil | E-mail | Senha | Status | Permissões Principais |
-| :--- | :--- | :--- | :---: | :--- |
-| **Administrador** | `admin@decos.com.br` | `Admin@123` | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |
-| **RH** | `rh@decos.com.br` | `Rh@12345` | `ATIVO` | Cadastro e edição de colaboradores comuns, concessão de reconhecimentos, triagem de indicações, gestão de POPs e FAQ. |
-| **Marketing** | `marketing@decos.com.br` | `Mkt@12345` | `ATIVO` | Publicação e gestão do mural de avisos/notícias e criação/gerenciamento da agenda de eventos. |
-| **Colaborador** | `colaborador@decos.com.br` | `Colab@123` | `ATIVO` | Consulta ao Dashboard, avisos, eventos, diretório, ramais, aniversariantes, reconhecimentos, POPs e FAQ. |
-| **Inativo (Teste)** | `inativo@decos.com.br` | `Inativo@123` | `INATIVO` | Bloqueado no login (`HTTP 401` unificado) e oculto no diretório e aniversariantes. |
+| Perfil | E-mail | Status | Permissões Principais |
+| :--- | :--- | :---: | :--- |
+| **Administrador** | `admin@decos.com.br` | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |
+| **RH** | `rh@decos.com.br` | `ATIVO` | Cadastro e edição de colaboradores comuns, concessão de reconhecimentos, triagem de indicações, gestão de POPs e FAQ. |
+| **Marketing** | `marketing@decos.com.br` | `ATIVO` | Publicação e gestão do mural de avisos/notícias e criação/gerenciamento da agenda de eventos. |
+| **Colaborador** | `colaborador@decos.com.br` | `ATIVO` | Consulta ao Dashboard, avisos, eventos, diretório, ramais, aniversariantes, reconhecimentos, POPs e FAQ. |
+| **Inativo (Teste)** | `inativo@decos.com.br` | `INATIVO` | Bloqueado no login (`HTTP 401` unificado) e oculto no diretório e aniversariantes. |
 
 ---
 

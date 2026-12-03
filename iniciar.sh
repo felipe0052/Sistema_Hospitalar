@@ -56,6 +56,18 @@ if [ "$DOCKER_DISPONIVEL" = true ] && [ "$MODO_DEV" = false ]; then
         docker compose pull --ignore-pull-failures || true
     fi
 
+    # Gera um .env local com segredos aleatórios na primeira execução (nunca versionado)
+    if [ ! -f "$ROOT_DIR/.env" ]; then
+        echo -e "${YELLOW}Criando .env com segredos aleatórios...${NC}"
+        gerar() { python3 -c "import secrets; print(secrets.token_urlsafe(${1:-32}))" 2>/dev/null || openssl rand -hex "${1:-32}"; }
+        {
+            echo "ORACLE_PASSWORD=$(gerar 24)"
+            echo "DB_PASSWORD=$(gerar 24)"
+            echo "JWT_SECRET=$(gerar 64)"
+        } > "$ROOT_DIR/.env"
+        chmod 600 "$ROOT_DIR/.env"
+    fi
+
     echo -e "${YELLOW}Construindo e atualizando containers com as últimas alterações de código (--build)...${NC}"
     docker compose up -d --build --remove-orphans
 
