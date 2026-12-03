@@ -628,6 +628,8 @@ def _seed_onboarding(db, mapa_setores: dict[str, int]) -> None:
 
 
 def executar_seed() -> None:
+    if settings.em_producao:
+        raise RuntimeError("Seed de usuários de teste bloqueado em produção (APP_ENV=production).")
     if settings.DATABASE_URL.startswith("sqlite"):
         Base.metadata.create_all(bind=engine)
 

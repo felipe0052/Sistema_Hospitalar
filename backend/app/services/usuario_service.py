@@ -136,7 +136,7 @@ def atualizar_usuario(db: Session, id_usuario: int, dados: UsuarioUpdate, autor:
     usuario = obter_usuario(db, id_usuario)
 
     # Matriz §5.1: RH só edita colaboradores não-admin
-    if autor.perfil == "RH" and usuario.perfil == "ADMIN":
+    if autor.perfil == "RH" and usuario.perfil != "COLABORADOR" and usuario.id_usuario != autor.id_usuario:
         raise Proibido("Permissão insuficiente.")
 
     email_norm = dados.email.strip().lower()

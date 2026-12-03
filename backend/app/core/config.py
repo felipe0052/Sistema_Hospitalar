@@ -7,6 +7,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "oracle+oracledb://decos:decos123@localhost:1521/?service_name=FREEPDB1"
     JWT_SECRET: str = "troque-por-um-valor-grande-e-aleatorio"
+    # development | production. Em produção: docs desligados, HSTS e segredo forte obrigatório.
+    APP_ENV: str = "development"
+    # IPs de proxies reversos confiáveis; só deles o cabeçalho X-Forwarded-For é aceito.
+    TRUSTED_PROXIES: str = ""
     JWT_EXPIRES_MINUTES: int = 480
     CORS_ORIGINS: str = "http://localhost:5173"
     UPLOAD_DIR: str = "./uploads"
@@ -37,8 +41,29 @@ class Settings(BaseSettings):
     IA_TIMEOUT_SEGUNDOS: int = 20
 
     @property
+    def em_producao(self) -> bool:
+        return self.APP_ENV.strip().lower() in {"production", "producao", "prod"}
+
+    @property
+    def trusted_proxies_list(self) -> set[str]:
+        return {ip.strip() for ip in self.TRUSTED_PROXIES.split(",") if ip.strip()}
+
+    def validar_seguranca(self) -> None:
+        """Impede subir em produção com segredos padrão ou fracos."""
+        if not self.em_producao:
+            return
+        fracos = {"", "troque-por-um-valor-grande-e-aleatorio", "intranet-decos-jwt-secret-key-2026-corporativo-seguro"}
+        if self.JWT_SECRET in fracos or len(self.JWT_SECRET) < 32:
+            raise RuntimeError(
+                "JWT_SECRET ausente, padrão ou com menos de 32 caracteres. Defina um valor aleatório forte."
+            )
+        if "decos123" in self.DATABASE_URL:
+            raise RuntimeError("DATABASE_URL usa a senha padrão de desenvolvimento.")
+
+    @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 
 settings = Settings()
+settings.validar_seguranca()
