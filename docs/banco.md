@@ -146,7 +146,7 @@ SELECT * FROM AVISOS WHERE DATA_EXPIRACAO IS NULL OR DATA_EXPIRACAO >= TRUNC(SYS
 O script roda sobre o banco do MVP sem apagar dados. Em bancos já criados (o `init` só executa na 1ª subida do container):
 
 ```bash
-docker exec -i intranet-decos-oracle sqlplus -s decos/decos123@FREEPDB1 < database/init/04_ddl_extras.sql
+docker exec -i intranet-decos-oracle sqlplus -s "${ORACLE_APP_USER}/${DB_PASSWORD}@FREEPDB1" < database/init/04_ddl_extras.sql
 ```
 
 | Objeto | Para que serve |

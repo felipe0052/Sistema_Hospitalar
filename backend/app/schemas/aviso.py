@@ -10,8 +10,23 @@ CategoriaAvisoLiteral = Literal["NOTICIA", "COMUNICADO", "PROMOCAO", "MUDANCA_SE
 PrioridadeAvisoLiteral = Literal["NORMAL", "URGENTE"]
 
 TAGS_PERMITIDAS = {"p", "br", "b", "strong", "i", "em", "ul", "ol", "li", "a"}
-TAGS_IGNORAR_CONTEUDO = {"script", "style", "iframe", "object", "embed"}
-_PREFIXOS_HREF_SEGUROS = ("http://", "https://", "mailto:", "/")
+TAGS_IGNORAR_CONTEUDO = {"script", "style", "iframe", "object", "embed", "svg", "math"}
+_PREFIXOS_HREF_SEGUROS = ("http://", "https://", "mailto:")
+
+
+def _normalizar_href_seguro(valor_attr: str) -> str | None:
+    """Valida e normaliza atributo href, bloqueando esquemas inseguros e URLs protocol-relative (//)."""
+    decodificado = unescape(valor_attr)
+    # Remove caracteres de controle e espaços invisíveis usados para mascarar esquemas como java\tscript:
+    limpo = re.sub(r"[\x00-\x1f\x7f]+", "", decodificado).strip()
+    if not limpo:
+        return None
+    lower = limpo.lower()
+    if lower.startswith(_PREFIXOS_HREF_SEGUROS):
+        return escape(limpo, quote=True)
+    if limpo.startswith("/") and not limpo.startswith("//"):
+        return escape(limpo, quote=True)
+    return None
 
 
 class _SanitizadorHTMLAviso(HTMLParser):
@@ -40,9 +55,7 @@ class _SanitizadorHTMLAviso(HTMLParser):
             href_seguro = None
             for nome_attr, valor_attr in attrs:
                 if nome_attr and nome_attr.lower() == "href" and valor_attr:
-                    val = valor_attr.strip()
-                    if val.lower().startswith(_PREFIXOS_HREF_SEGUROS):
-                        href_seguro = escape(val, quote=True)
+                    href_seguro = _normalizar_href_seguro(valor_attr)
                     break
             if href_seguro:
                 self.partes.append(f'<a href="{href_seguro}">')
@@ -141,7 +154,7 @@ class SetorAvisoOut(BaseModel):
 
 class AvisoIn(BaseModel):
     titulo: str = Field(min_length=3, max_length=200)
-    conteudo: str = Field(min_length=1)
+    conteudo: str = Field(min_length=1, max_length=50000)
     categoria: CategoriaAvisoLiteral = "COMUNICADO"
     destaque: bool = False
     prioridade: PrioridadeAvisoLiteral = "NORMAL"

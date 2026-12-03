@@ -7,9 +7,10 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_optional_user, require_roles
-from app.core.exceptions import HTTP_422_STATUS, AppError
+from app.core.exceptions import HTTP_422_STATUS, AppError, ArquivoMuitoGrande
 from app.models.usuario import Usuario
 from app.schemas.documento import (
     DocumentoMetadadosIn,
@@ -21,6 +22,30 @@ from app.services.documento_service import PERFIS_GESTAO_DOCUMENTOS
 from app.services.ia import indexador
 
 router = APIRouter(prefix="/documentos", tags=["Documentos e POPs"])
+
+
+async def _ler_upload_limitado(arquivo: UploadFile) -> bytes:
+    """Lê o upload em blocos com teto rígido para evitar exaustão de memória (OOM/DoS)."""
+    max_mb = getattr(settings, "UPLOAD_MAX_MB", 20)
+    limite = max_mb * 1024 * 1024
+    chunks: list[bytes] = []
+    lido = 0
+    while True:
+        bloco = await arquivo.read(1024 * 1024)
+        if not bloco:
+            break
+        lido += len(bloco)
+        if lido > limite:
+            msg = f"O arquivo excede o tamanho máximo permitido de {max_mb} MB."
+            raise ArquivoMuitoGrande(msg, erros={"arquivo": msg})
+        chunks.append(bloco)
+    return b"".join(chunks)
+
+
+def _sanitizar_nome_header_ascii(nome_arquivo: str) -> str:
+    limpo = nome_arquivo.encode("ascii", "ignore").decode("ascii")
+    limpo = "".join(ch for ch in limpo if ch.isprintable() and ch not in ('"', "\\", ";", "\r", "\n")).strip()
+    return limpo or "documento"
 
 
 def _eh_gestor(usuario: Usuario | None) -> bool:
@@ -105,7 +130,7 @@ async def criar_documento(
             status_code=HTTP_422_STATUS,
         )
 
-    conteudo = await arquivo.read()
+    conteudo = await _ler_upload_limitado(arquivo)
     novo = documento_service.criar_documento(
         db=db,
         arquivo=None,
@@ -142,7 +167,7 @@ async def enviar_nova_versao(
             erros={"arquivo": "Este campo é obrigatório."},
             status_code=HTTP_422_STATUS,
         )
-    conteudo = await arquivo.read()
+    conteudo = await _ler_upload_limitado(arquivo)
     nova = documento_service.criar_nova_versao(
         db=db,
         id_doc=id_doc,
@@ -193,7 +218,7 @@ def baixar_ou_visualizar_arquivo_documento(
         db, id_doc, pode_ver_historico=_eh_gestor(usuario_atual)
     )
     disposicao = "attachment" if download else "inline"
-    nome_ascii = nome_arquivo.encode("ascii", "ignore").decode("ascii") or "documento"
+    nome_ascii = _sanitizar_nome_header_ascii(nome_arquivo)
     nome_utf8 = quote(nome_arquivo)
     headers = {
         "Content-Disposition": f'{disposicao}; filename="{nome_ascii}"; filename*=UTF-8\'\'{nome_utf8}',
@@ -226,7 +251,7 @@ async def atualizar_documento(
     conteudo: bytes | None = None
     nome_arquivo: str | None = None
     if arquivo is not None and arquivo.filename:
-        conteudo = await arquivo.read()
+        conteudo = await _ler_upload_limitado(arquivo)
         nome_arquivo = arquivo.filename
 
     atualizado = documento_service.atualizar_documento(

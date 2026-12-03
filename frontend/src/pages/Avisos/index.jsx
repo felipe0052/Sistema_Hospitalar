@@ -32,6 +32,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useAutoAtualizacao } from "../../hooks/useAutoAtualizacao";
 import { formatarData, formatarDataHora } from "../../utils/date";
+import { sanitizarHtmlSeguro } from "../../utils/security";
 
 const CATEGORIAS_CHIPS = [
   { value: "", label: "Todas" },
@@ -71,12 +72,7 @@ export function formatarDataHoraAviso(iso) {
 }
 
 function sanitizarHtmlSeguroFront(html = "") {
-  return String(html)
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
-    .replace(/\son\w+="[^"]*"/gi, "")
-    .replace(/\son\w+='[^']*'/gi, "")
-    .replace(/javascript:/gi, "");
+  return sanitizarHtmlSeguro(html);
 }
 
 function obterHojeIsoLocal() {

@@ -2,7 +2,7 @@
 -- Imagem de capa das noticias/avisos (colunas em AVISOS).
 -- Idempotente: pode rodar em banco novo (init) ou em banco ja existente.
 -- Bancos ja criados (init so roda na 1a subida do container):
---   docker exec -i intranet-decos-oracle sqlplus -s decos/decos123@FREEPDB1 < database/init/05_ddl_avisos_imagem.sql
+--   docker exec -i intranet-decos-oracle sqlplus -s "${ORACLE_APP_USER}/${DB_PASSWORD}@FREEPDB1" < database/init/05_ddl_avisos_imagem.sql
 -- ===========================================================================
 SET SERVEROUTPUT ON
 

@@ -21,12 +21,31 @@ FROM nginx:1.27-alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Configuração SPA para React Router (fallback para index.html)
+# Configuração SPA para React Router com headers de segurança HTTP
 RUN printf 'server {\n\
     listen 5173;\n\
     server_name _;\n\
+    server_tokens off;\n\
     root /usr/share/nginx/html;\n\
     index index.html;\n\
+\n\
+    add_header X-Content-Type-Options "nosniff" always;\n\
+    add_header X-Frame-Options "SAMEORIGIN" always;\n\
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;\n\
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;\n\
+\n\
+    location ~ /\\. {\n\
+        deny all;\n\
+    }\n\
+\n\
+    location = /index.html {\n\
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;\n\
+        add_header X-Content-Type-Options "nosniff" always;\n\
+        add_header X-Frame-Options "SAMEORIGIN" always;\n\
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;\n\
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;\n\
+    }\n\
+\n\
     location / {\n\
         try_files $uri $uri/ /index.html;\n\
     }\n\

@@ -135,7 +135,7 @@ def criar_usuario(db: Session, dados: UsuarioCreate, autor: Usuario) -> Usuario:
 def atualizar_usuario(db: Session, id_usuario: int, dados: UsuarioUpdate, autor: Usuario) -> Usuario:
     usuario = obter_usuario(db, id_usuario)
 
-    # Matriz §5.1: RH só edita colaboradores não-admin
+    # RH só edita colaboradores comuns (e o próprio cadastro)
     if autor.perfil == "RH" and usuario.perfil != "COLABORADOR" and usuario.id_usuario != autor.id_usuario:
         raise Proibido("Permissão insuficiente.")
 
@@ -154,11 +154,14 @@ def atualizar_usuario(db: Session, id_usuario: int, dados: UsuarioUpdate, autor:
     _validar_setor(db, dados.id_setor)
 
     trocou_setor = dados.id_setor != usuario.id_setor
+    trocou_email = email_norm != (usuario.email or "").strip().lower()
     usuario.nome = dados.nome.strip()
     usuario.email = email_norm
     usuario.data_nascimento = dados.data_nascimento
     usuario.cargo = dados.cargo
     usuario.id_setor = dados.id_setor
+    if trocou_email:
+        usuario.versao_token = (usuario.versao_token or 0) + 1
     usuario.data_atualizacao = datetime.now(UTC)
 
     if trocou_setor:
@@ -222,6 +225,10 @@ def alterar_acesso(db: Session, id_usuario: int, dados: AcessoUpdate, admin: Usu
             db.query(Setor).filter(Setor.id_lider == usuario.id_usuario).update(
                 {Setor.id_lider: None}, synchronize_session=False
             )
+            # Revoga a integração Google Agenda ao inativar para não vazar futuros eventos internos
+            from app.services import google_agenda_service
+
+            google_agenda_service.revogar_sem_commit(db, usuario.id_usuario)
         alterou_acesso = True
 
     if alterou_acesso:

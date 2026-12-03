@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { desconectarGoogle, obterUrlConexaoGoogle } from "../../api/googleAgenda";
 import { Button, Modal, useToast } from "../../components/ui";
+import { urlGoogleOAuthSegura } from "../../utils/security";
 
 export default function GoogleAgendaModal({ open, onClose, autenticado, status, onAlterado }) {
   const toast = useToast();
@@ -9,9 +10,13 @@ export default function GoogleAgendaModal({ open, onClose, autenticado, status, 
   async function conectar() {
     setCarregando(true);
     try {
-      window.location.href = await obterUrlConexaoGoogle();
+      const urlSegura = urlGoogleOAuthSegura(await obterUrlConexaoGoogle());
+      if (!urlSegura) {
+        throw new Error("URL de autorização do Google inválida.");
+      }
+      window.location.href = urlSegura;
     } catch (err) {
-      toast.erro(err.mensagem || "Não foi possível iniciar a conexão com o Google.");
+      toast.erro(err.mensagem || err.message || "Não foi possível iniciar a conexão com o Google.");
       setCarregando(false);
     }
   }

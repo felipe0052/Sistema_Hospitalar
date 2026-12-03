@@ -4,6 +4,7 @@ import {
   obterConfiguracaoAniversario,
 } from "../../api/linksAniversario";
 import { useAuth } from "../../contexts/AuthContext";
+import { urlHttpSegura } from "../../utils/security";
 import { Button, Modal } from "../ui";
 
 export const MENSAGEM_ANIVERSARIO_PADRAO =
@@ -122,10 +123,13 @@ export function AniversarioPopup() {
           <div className="pt-2 space-y-2">
             <p className="text-xs font-semibold text-[#334155]">Preparamos algo para você:</p>
             <div className="flex flex-wrap gap-2">
-              {links.map((link) => (
+              {links
+                .map((link) => ({ link, hrefSeguro: urlHttpSegura(link.url) }))
+                .filter(({ hrefSeguro }) => Boolean(hrefSeguro))
+                .map(({ link, hrefSeguro }) => (
                 <a
                   key={link.id}
-                  href={link.url}
+                  href={hrefSeguro}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleFechar}

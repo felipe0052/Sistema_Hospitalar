@@ -16,6 +16,7 @@ import {
   Skeleton,
   useToast,
 } from "../../components/ui";
+import { urlGoogleOAuthSegura } from "../../utils/security";
 
 const MENSAGENS_RETORNO = {
   conectado: ["sucesso", "Google Agenda conectado com sucesso."],
@@ -68,9 +69,13 @@ export default function Integracoes() {
   async function conectar() {
     setOcupado(true);
     try {
-      window.location.href = await obterUrlConexaoGoogle();
+      const urlSegura = urlGoogleOAuthSegura(await obterUrlConexaoGoogle());
+      if (!urlSegura) {
+        throw new Error("URL de autorização do Google inválida.");
+      }
+      window.location.href = urlSegura;
     } catch (err) {
-      toastErro(err?.mensagem || "Não foi possível iniciar a conexão com o Google.");
+      toastErro(err?.mensagem || err?.message || "Não foi possível iniciar a conexão com o Google.");
       setOcupado(false);
     }
   }

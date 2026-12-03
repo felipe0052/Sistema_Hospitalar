@@ -21,6 +21,7 @@ import {
   useToast,
 } from "../../components/ui";
 import { useAuth } from "../../contexts/AuthContext";
+import { urlHttpSegura } from "../../utils/security";
 
 const OPCOES_ICONE = [
   { value: "compass", label: "Bússola (Padrão)" },
@@ -246,16 +247,22 @@ export default function AdminAcessoRapido() {
     {
       key: "url",
       header: "URL Externa",
-      render: (item) => (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-[#0d9488] hover:underline break-all"
-        >
-          {item.url}
-        </a>
-      ),
+      render: (item) => {
+        const hrefSeguro = urlHttpSegura(item.url);
+        if (!hrefSeguro) {
+          return <span className="text-xs text-[#94a3b8] break-all">{item.url}</span>;
+        }
+        return (
+          <a
+            href={hrefSeguro}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-[#0d9488] hover:underline break-all"
+          >
+            {item.url}
+          </a>
+        );
+      },
     },
     {
       key: "ativo",

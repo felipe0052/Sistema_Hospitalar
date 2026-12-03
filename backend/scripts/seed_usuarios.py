@@ -1,5 +1,11 @@
-"""Script de seed de setores base, usuários de teste, avisos e eventos (§9 do Contexto Global, S1-T3 e S2-T4)."""
+"""Script de seed de desenvolvimento/homologação (setores, usuários fictícios, avisos e eventos).
 
+ATENÇÃO: Exclusivo para ambiente de desenvolvimento/homologação. Em produção, utilize `python -m scripts.criar_admin`.
+"""
+
+import calendar
+import os
+import secrets
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func
@@ -15,7 +21,32 @@ from app.models.ramal import Ramal
 from app.models.reconhecimento import IndicacaoReconhecimento, Reconhecimento
 from app.models.setor import Setor
 from app.models.usuario import Usuario
+from app.schemas.usuario import validar_regra_senha
 from app.services import notificacao_service
+
+
+def _data_aniversario_hoje(ano: int) -> date:
+    hoje = date.today()
+    dia = min(hoje.day, calendar.monthrange(ano, hoje.month)[1])
+    return date(ano, hoje.month, dia)
+
+
+def _obter_senha_seed() -> tuple[str, bool]:
+    """Obtém a senha temporária do seed via variável de ambiente ou gera uma aleatória em desenvolvimento."""
+    if settings.em_producao and os.getenv("ALLOW_SEED_IN_PROD", "").strip().lower() != "true":
+        raise RuntimeError(
+            "O script seed_usuarios é exclusivo para desenvolvimento/homologação e é bloqueado em produção. "
+            "Para provisionar o administrador de produção, execute: python -m scripts.criar_admin"
+        )
+
+    senha_env = (os.getenv("SEED_SENHA") or os.getenv("SEED_ADMIN_PASSWORD") or "").strip()
+    if senha_env:
+        return validar_regra_senha(senha_env), False
+
+    if settings.em_producao:
+        raise RuntimeError("Defina a variável de ambiente SEED_SENHA com uma senha forte.")
+
+    return f"Decos-{secrets.token_urlsafe(9)}9A", True
 
 SETORES_BASE = [
     ("UTI", "2º andar", [("2101", "Posto de Enfermagem UTI"), ("2102", "Coordenação UTI"), ("2103", "Secretaria UTI")]),
@@ -42,12 +73,11 @@ SETORES_BASE = [
     ("Tecnologia", "4º andar", [("4201", "Service Desk / Suporte TI"), ("4202", "Infraestrutura e Sistemas")]),
 ]
 
-# 5 usuários obrigatórios do §9 do Contexto Global
+# 5 usuários de homologação (senhas nunca ficam fixas no código — lidas de SEED_SENHA ou geradas na execução)
 USUARIOS_TESTE = [
     {
         "nome": "André Luiz (Administrador)",
         "email": "admin@decos.com.br",
-        "senha": "Admin@123",
         "perfil": "ADMIN",
         "status": "ATIVO",
         "cargo": "Administrador de Sistemas",
@@ -57,17 +87,15 @@ USUARIOS_TESTE = [
     {
         "nome": "Carlos Menezes",
         "email": "colaborador@decos.com.br",
-        "senha": "Colab@123",
         "perfil": "COLABORADOR",
         "status": "ATIVO",
         "cargo": "Técnico de Enfermagem",
         "setor": "UTI",
-        "data_nascimento": date(1997, date.today().month, date.today().day),
+        "data_nascimento": _data_aniversario_hoje(1997),
     },
     {
         "nome": "Patrícia Nunes",
         "email": "rh@decos.com.br",
-        "senha": "Rh@12345",
         "perfil": "RH",
         "status": "ATIVO",
         "cargo": "Analista de Recursos Humanos",
@@ -77,7 +105,6 @@ USUARIOS_TESTE = [
     {
         "nome": "Maria Silva",
         "email": "marketing@decos.com.br",
-        "senha": "Mkt@12345",
         "perfil": "MARKETING",
         "status": "ATIVO",
         "cargo": "Analista de Comunicação e Marketing",
@@ -87,7 +114,6 @@ USUARIOS_TESTE = [
     {
         "nome": "Roberto Almeida (Inativo)",
         "email": "inativo@decos.com.br",
-        "senha": "Inativo@123",
         "perfil": "COLABORADOR",
         "status": "INATIVO",
         "cargo": "Auxiliar Administrativo",
@@ -116,7 +142,7 @@ COLABORADORES_FICTICIOS = [
         "isabela.martins@decos.com.br",
         "Enfermeira de Emergência",
         "Pronto-Socorro",
-        date(1991, date.today().month, date.today().day),
+        _data_aniversario_hoje(1991),
     ),
     ("João Pedro Lira", "joao.lira@decos.com.br", "Técnico de Enfermagem", "Pronto-Socorro", date(1997, 1, 9)),
     ("Karina Azevedo", "karina.azevedo@decos.com.br", "Assistente de Faturamento", "Administração", date(1993, 5, 30)),
@@ -628,8 +654,8 @@ def _seed_onboarding(db, mapa_setores: dict[str, int]) -> None:
 
 
 def executar_seed() -> None:
-    if settings.em_producao:
-        raise RuntimeError("Seed de usuários de teste bloqueado em produção (APP_ENV=production).")
+    senha_seed, gerada_automaticamente = _obter_senha_seed()
+
     if settings.DATABASE_URL.startswith("sqlite"):
         Base.metadata.create_all(bind=engine)
 
@@ -655,18 +681,19 @@ def executar_seed() -> None:
 
         db.commit()
 
-        # 2. Cria ou atualiza os 5 usuários de teste obrigatórios (§9)
+        # 2. Cria os 5 usuários de homologação sem sobrescrever senhas de contas existentes
         mapa_usuarios: dict[str, int] = {}
+        hash_seed = gerar_hash_senha(senha_seed)
+        novos_criados = 0
         for dados in USUARIOS_TESTE:
             email_norm = dados["email"].lower()
             usuario = db.query(Usuario).filter(func.lower(Usuario.email) == email_norm).first()
             id_setor = mapa_setores.get(dados["setor"])
-            senha_hash = gerar_hash_senha(dados["senha"])
             if usuario is None:
                 usuario = Usuario(
                     nome=dados["nome"],
                     email=email_norm,
-                    senha_hash=senha_hash,
+                    senha_hash=hash_seed,
                     id_setor=id_setor,
                     cargo=dados["cargo"],
                     data_nascimento=dados["data_nascimento"],
@@ -676,9 +703,9 @@ def executar_seed() -> None:
                 )
                 db.add(usuario)
                 db.flush()
+                novos_criados += 1
             else:
                 usuario.nome = dados["nome"]
-                usuario.senha_hash = senha_hash
                 usuario.id_setor = id_setor
                 usuario.cargo = dados["cargo"]
                 usuario.data_nascimento = dados["data_nascimento"]
@@ -686,8 +713,7 @@ def executar_seed() -> None:
                 usuario.status = dados["status"]
             mapa_usuarios[email_norm] = usuario.id_usuario
 
-        # 3. Cria os ~25 colaboradores fictícios (senha padrão: Colab@123)
-        hash_padrao_colab = gerar_hash_senha("Colab@123")
+        # 3. Cria os ~25 colaboradores fictícios de desenvolvimento
         for nome, email, cargo, nome_setor, data_nasc in COLABORADORES_FICTICIOS:
             email_norm = email.lower()
             existente = db.query(Usuario).filter(func.lower(Usuario.email) == email_norm).first()
@@ -697,7 +723,7 @@ def executar_seed() -> None:
                     Usuario(
                         nome=nome,
                         email=email_norm,
-                        senha_hash=hash_padrao_colab,
+                        senha_hash=hash_seed,
                         id_setor=id_setor_colab,
                         cargo=cargo,
                         data_nascimento=data_nasc,
@@ -706,6 +732,7 @@ def executar_seed() -> None:
                         versao_token=0,
                     )
                 )
+                novos_criados += 1
             elif email_norm == "isabela.martins@decos.com.br":
                 existente.data_nascimento = data_nasc
 
@@ -729,6 +756,11 @@ def executar_seed() -> None:
             f"Seed concluído com sucesso: {total_setores} setores, {total_usuarios} usuários, "
             f"{total_avisos} avisos, {total_eventos} eventos e {total_faqs} FAQs cadastrados."
         )
+        if novos_criados > 0 and gerada_automaticamente:
+            print(
+                f"[DEV] Senha temporária gerada para os {novos_criados} novos usuários de teste: {senha_seed}\n"
+                "[DEV] Dica: para usar uma senha específica em dev, defina SEED_SENHA no ambiente."
+            )
     finally:
         db.close()
 

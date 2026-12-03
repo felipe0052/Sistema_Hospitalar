@@ -2,7 +2,8 @@ import apiClient from "./client";
 import { EVENTOS_MOCK_INICIAL } from "../mocks/eventos";
 import { SETORES_MOCK } from "../mocks/setores";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 let eventosMemoria = [...EVENTOS_MOCK_INICIAL];
 let proximoEventoIdMock = 100;

@@ -34,7 +34,12 @@ def test_filtro_de_avisos_por_setor(client: TestClient):
     r1 = client.post(
         "/api/v1/avisos",
         headers=h_mkt,
-        json={"titulo": "Novidade da UTI", "conteudo": "<p>Texto da UTI</p>", "categoria": "NOTICIA", "id_setor": id_uti},
+        json={
+            "titulo": "Novidade da UTI",
+            "conteudo": "<p>Texto da UTI</p>",
+            "categoria": "NOTICIA",
+            "id_setor": id_uti,
+        },
     )
     assert r1.status_code == 201
     assert r1.json()["setor"]["nome"] == "UTI"

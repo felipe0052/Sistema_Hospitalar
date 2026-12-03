@@ -3,11 +3,12 @@ services:
     image: gvenzl/oracle-free:23-slim
     container_name: intranet-decos-oracle
     ports:
+      # Exposto apenas em loopback para não abrir o banco de dados na rede externa
       - "127.0.0.1:1521:1521"
     environment:
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD no arquivo .env}
-      APP_USER: decos
-      APP_USER_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Defina ORACLE_PASSWORD no arquivo .env}
+      APP_USER: ${ORACLE_APP_USER:-decos}
+      APP_USER_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ./database/init:/container-entrypoint-initdb.d
@@ -22,20 +23,27 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: intranet-decos-backend
-    
     env_file:
       - path: ./backend/.env
         required: false
     ports:
-      - "8000:8000"
+      - "${BACKEND_BIND:-127.0.0.1}:8000:8000"
     environment:
-      DATABASE_URL: oracle+oracledb://decos:${DB_PASSWORD}@oracle:1521/?service_name=FREEPDB1
-      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no arquivo .env}
-      JWT_EXPIRES_MINUTES: 480
-      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      APP_ENV: ${APP_ENV:-development}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      DATABASE_URL: ${DATABASE_URL:-oracle+oracledb://${ORACLE_APP_USER:-decos}:${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}@oracle:1521/?service_name=FREEPDB1}
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no arquivo .env}
+      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-480}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       UPLOAD_DIR: /app/uploads
-      UPLOAD_MAX_MB: 20
-      STORAGE_BACKEND: local
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-20}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/google-agenda/callback}
+      GOOGLE_TOKEN_ENCRYPTION_KEY: ${GOOGLE_TOKEN_ENCRYPTION_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - uploads-data:/app/uploads
     depends_on:
@@ -53,11 +61,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: http://localhost:8000/api/v1
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api/v1}
         VITE_USE_MOCKS: "false"
     container_name: intranet-decos-frontend
     ports:
-      - "5173:5173"
+      - "${FRONTEND_BIND:-127.0.0.1}:5173:5173"
     depends_on:
       backend:
         condition: service_healthy

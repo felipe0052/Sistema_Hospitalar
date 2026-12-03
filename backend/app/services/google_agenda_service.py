@@ -3,8 +3,9 @@
 import base64
 import hashlib
 import threading
+import uuid
 from datetime import UTC, date, datetime, time, timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 import jwt
@@ -24,6 +25,10 @@ CALENDAR_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 ESCOPO = "https://www.googleapis.com/auth/calendar.events"
 FUSO = "America/Sao_Paulo"
 TIMEOUT = 15
+_OAUTH_STATE_TYP = "google_oauth_state"
+
+_lock_states = threading.Lock()
+_states_usados: dict[str, datetime] = {}
 
 
 def configurado() -> bool:
@@ -37,7 +42,11 @@ def _exigir_configuracao() -> None:
 
 # ---------- Criptografia do refresh token ----------
 def _fernet() -> Fernet:
-    chave = hashlib.sha256(f"google-agenda:{settings.JWT_SECRET}".encode()).digest()
+    chave_dedicada = (settings.GOOGLE_TOKEN_ENCRYPTION_KEY or "").strip()
+    if chave_dedicada:
+        chave = hashlib.sha256(f"google-agenda-key:{chave_dedicada}".encode()).digest()
+    else:
+        chave = hashlib.sha256(f"google-agenda:{settings.JWT_SECRET}".encode()).digest()
     return Fernet(base64.urlsafe_b64encode(chave))
 
 
@@ -68,11 +77,31 @@ def _calendar(metodo: str, token: str, caminho: str = "", corpo: dict | None = N
 
 
 # ---------- Fluxo OAuth ----------
+def _consumir_jti_unico(jti: str, expira_em: datetime) -> bool:
+    """Garante que cada state OAuth seja aceito uma única vez (anti-replay)."""
+    agora = datetime.now(UTC)
+    with _lock_states:
+        expirados = [k for k, dt in _states_usados.items() if dt <= agora]
+        for k in expirados:
+            _states_usados.pop(k, None)
+        if jti in _states_usados:
+            return False
+        _states_usados[jti] = expira_em
+        return True
+
+
 def gerar_url_conexao(usuario: Usuario) -> str:
     _exigir_configuracao()
-    # "state" assinado: liga o retorno do Google ao usuário logado e expira em 10 minutos
+    # "state" assinado de uso único: vincula o retorno do Google ao usuário e à sessão ativa
+    exp = datetime.now(UTC) + timedelta(minutes=10)
     state = jwt.encode(
-        {"sub": str(usuario.id_usuario), "exp": datetime.now(UTC) + timedelta(minutes=10)},
+        {
+            "sub": str(usuario.id_usuario),
+            "typ": _OAUTH_STATE_TYP,
+            "ver": int(usuario.versao_token or 0),
+            "jti": uuid.uuid4().hex,
+            "exp": exp,
+        },
         settings.JWT_SECRET,
         algorithm="HS256",
     )
@@ -92,9 +121,25 @@ def gerar_url_conexao(usuario: Usuario) -> str:
 def concluir_conexao(db: Session, code: str, state: str) -> None:
     _exigir_configuracao()
     try:
-        id_usuario = int(jwt.decode(state, settings.JWT_SECRET, algorithms=["HS256"])["sub"])
+        payload = jwt.decode(state, settings.JWT_SECRET, algorithms=["HS256"])
+        if payload.get("typ") != _OAUTH_STATE_TYP:
+            raise ValueError("Tipo de token inválido para state OAuth.")
+        id_usuario = int(payload["sub"])
+        jti = str(payload.get("jti") or "")
+        ver_state = payload.get("ver")
+        exp_ts = payload.get("exp")
+        if not jti or ver_state is None or exp_ts is None:
+            raise ValueError("State OAuth incompleto.")
     except Exception as exc:
         raise RegraNegocio("Solicitação de conexão inválida ou expirada. Tente novamente.") from exc
+
+    expira_em = datetime.fromtimestamp(float(exp_ts), tz=UTC)
+    if not _consumir_jti_unico(jti, expira_em):
+        raise RegraNegocio("Solicitação de conexão já utilizada ou expirada. Tente novamente.")
+
+    usuario = db.get(Usuario, id_usuario)
+    if usuario is None or usuario.status != "ATIVO" or int(usuario.versao_token or 0) != int(ver_state):
+        raise RegraNegocio("Sessão inválida ou usuário inativo. Tente novamente.")
 
     resp = _post_form(
         TOKEN_URL,
@@ -167,15 +212,23 @@ def status(db: Session, usuario: Usuario) -> dict:
     }
 
 
-def desconectar(db: Session, usuario: Usuario) -> None:
-    integracao = db.get(IntegracaoGoogle, usuario.id_usuario)
+def revogar_sem_commit(db: Session, id_usuario: int) -> None:
+    """Revoga o refresh token no Google (best-effort) e remove os vínculos locais sem efetuar commit."""
+    integracao = db.get(IntegracaoGoogle, id_usuario)
     if integracao is None:
         return
     try:
         _post_form(REVOKE_URL, {"token": _decifrar(integracao.refresh_token)})
     except Exception:  # noqa: BLE001 - revogar é best-effort; a conexão local é removida de qualquer forma
         pass
-    _apagar_vinculos(db, usuario.id_usuario)
+    _apagar_vinculos(db, id_usuario)
+
+
+def desconectar(db: Session, usuario: Usuario) -> None:
+    integracao = db.get(IntegracaoGoogle, usuario.id_usuario)
+    if integracao is None:
+        return
+    revogar_sem_commit(db, usuario.id_usuario)
     db.commit()
 
 
@@ -214,7 +267,7 @@ def _enviar(db: Session, id_usuario: int, evento: Evento, token: str) -> bool:
         .first()
     )
     if vinculo is not None:
-        resp = _calendar("PUT", token, f"/{vinculo.google_event_id}", _corpo_evento(evento))
+        resp = _calendar("PUT", token, f"/{quote(vinculo.google_event_id, safe='')}", _corpo_evento(evento))
         if resp.status_code == 200:
             return False
         if resp.status_code not in (404, 410):
@@ -295,10 +348,16 @@ def definir_receber_todos(db: Session, usuario: Usuario, ativo: bool) -> int:
 
 
 def sincronizar_criacao(db: Session, evento: Evento) -> None:
-    """Evento novo na Intranet: envia para quem ativou "receber todos os eventos" (best-effort)."""
+    """Evento novo na Intranet: envia para usuários ATIVOS que ativaram "receber todos os eventos" (best-effort)."""
     if not configurado():
         return
-    for integracao in db.query(IntegracaoGoogle).filter(IntegracaoGoogle.receber_todos == "S").all():
+    integracoes_ativas = (
+        db.query(IntegracaoGoogle)
+        .join(Usuario, Usuario.id_usuario == IntegracaoGoogle.id_usuario)
+        .filter(IntegracaoGoogle.receber_todos == "S", Usuario.status == "ATIVO")
+        .all()
+    )
+    for integracao in integracoes_ativas:
         try:
             _enviar(db, integracao.id_usuario, evento, _access_token(db, integracao))
             db.commit()
@@ -315,7 +374,7 @@ def remover_evento(db: Session, usuario: Usuario, id_evento: int) -> None:
     if vinculo is None:
         return
     token = _access_token(db, _integracao(db, usuario))
-    resp = _calendar("DELETE", token, f"/{vinculo.google_event_id}")
+    resp = _calendar("DELETE", token, f"/{quote(vinculo.google_event_id, safe='')}")
     if resp.status_code not in (200, 204, 404, 410):
         raise RegraNegocio("Não foi possível remover o evento do Google Agenda.")
     db.delete(vinculo)
@@ -325,6 +384,9 @@ def remover_evento(db: Session, usuario: Usuario, id_evento: int) -> None:
 # ---------- Sincronização quando o evento muda na Intranet (best-effort) ----------
 def _para_cada_vinculo(db: Session, id_evento: int, acao) -> None:
     for vinculo in db.query(EventoGoogle).filter(EventoGoogle.id_evento == id_evento).all():
+        usuario = db.get(Usuario, vinculo.id_usuario)
+        if usuario is None or usuario.status != "ATIVO":
+            continue
         integracao = db.get(IntegracaoGoogle, vinculo.id_usuario)
         if integracao is None:
             continue
@@ -338,11 +400,15 @@ def sincronizar_atualizacao(db: Session, evento: Evento) -> None:
     if not configurado():
         return
     corpo = _corpo_evento(evento)
-    _para_cada_vinculo(db, evento.id_evento, lambda v, t: _calendar("PUT", t, f"/{v.google_event_id}", corpo))
+    _para_cada_vinculo(
+        db, evento.id_evento, lambda v, t: _calendar("PUT", t, f"/{quote(v.google_event_id, safe='')}", corpo)
+    )
 
 
 def sincronizar_exclusao(db: Session, id_evento: int) -> None:
     """Remove as cópias do Google. Deve ser chamado antes de excluir o evento (FK com EVENTOS_GOOGLE)."""
     if configurado():
-        _para_cada_vinculo(db, id_evento, lambda v, t: _calendar("DELETE", t, f"/{v.google_event_id}"))
+        _para_cada_vinculo(
+            db, id_evento, lambda v, t: _calendar("DELETE", t, f"/{quote(v.google_event_id, safe='')}")
+        )
     db.query(EventoGoogle).filter(EventoGoogle.id_evento == id_evento).delete()

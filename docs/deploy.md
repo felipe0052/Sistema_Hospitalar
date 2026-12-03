@@ -85,10 +85,13 @@ flowchart LR
 ## 5. Variáveis de Ambiente de Produção (`backend/.env`)
 
 ```ini
+APP_ENV=production
+TRUSTED_PROXIES=127.0.0.1
 DATABASE_URL=oracle+oracledb://DECOS:<SENHA>@<HOST_ADB>:1522/?service_name=<SERVICE_HIGH>.adb.oraclecloud.com
-JWT_SECRET=<STRING_ALEATORIA_64_BYTES>
+JWT_SECRET=<STRING_ALEATORIA_MIN_64_CHARS>
 JWT_EXPIRES_MINUTES=480
 CORS_ORIGINS=https://intranet.decos.com.br
+FRONTEND_URL=https://intranet.decos.com.br
 UPLOAD_DIR=/var/lib/intranet-decos/uploads
 UPLOAD_MAX_MB=20
 STORAGE_BACKEND=s3
@@ -97,7 +100,11 @@ S3_BUCKET=intranet-decos-pops
 S3_ACCESS_KEY=<ACCESS_KEY>
 S3_SECRET_KEY=<SECRET_KEY>
 S3_REGION=sa-saopaulo-1
+# Opcional: chave dedicada para cifrar tokens OAuth do Google Agenda
+GOOGLE_TOKEN_ENCRYPTION_KEY=<STRING_ALEATORIA_MIN_32_CHARS>
 ```
+
+> **Permissão do arquivo de segredos:** proteja `backend/.env` no servidor com `chmod 600 backend/.env` e proprietário exclusivo do serviço (`www-data`). Em `APP_ENV=production`, a API valida automaticamente a força do `JWT_SECRET`, bloqueia senhas padrão de banco, desabilita `/docs`, `/redoc` e `/openapi.json` e ativa `Strict-Transport-Security`.
 
 ---
 
@@ -144,5 +151,7 @@ server {
 ## 7. Checklist de Verificação Pós-Deploy
 
 - [ ] `GET https://api.intranet.decos.com.br/api/v1/health` retorna `{"status": "ok", "banco": "ok"}`.
-- [ ] Executar `python -m scripts.seed_usuarios` e `python -m scripts.seed_documentos` para popular usuários de teste e POPs iniciais.
+- [ ] Confirmar que `GET https://api.intranet.decos.com.br/docs` e `/openapi.json` retornam `404` em produção.
+- [ ] Executar `python -m scripts.criar_admin` para criar a conta real de administrador (NUNCA executar `scripts.seed_usuarios` com contas fictícias em produção).
 - [ ] Validar upload, visualização embutida e download de POP em PDF (até 20 MB).
+- [ ] Confirmar que o certificado HTTPS (Certbot/TLS) e o cabeçalho `Strict-Transport-Security` estão ativos.

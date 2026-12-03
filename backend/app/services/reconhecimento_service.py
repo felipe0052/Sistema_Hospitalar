@@ -46,7 +46,11 @@ def _converter_reconhecimento(r: Reconhecimento) -> ReconhecimentoOut:
         mensagem=r.mensagem,
         data_criacao=r.data_criacao,
         colaborador=_colaborador_out(r.colaborador) if (not is_setor and r.colaborador is not None) else None,
-        setor=SetorResumoOut(id_setor=r.setor.id_setor, nome=r.setor.nome) if (is_setor and r.setor is not None) else None,
+        setor=(
+            SetorResumoOut(id_setor=r.setor.id_setor, nome=r.setor.nome)
+            if (is_setor and r.setor is not None)
+            else None
+        ),
         autor=PessoaResumoOut(id_usuario=r.autor.id_usuario, nome=r.autor.nome) if r.autor is not None else None,
     )
 
@@ -60,8 +64,16 @@ def _converter_indicacao(
         id_indicacao=i.id_indicacao,
         alvo_tipo="SETOR" if is_setor else "COLABORADOR",
         indicado=_colaborador_out(i.indicado) if (not is_setor and i.indicado is not None) else None,
-        setor=SetorResumoOut(id_setor=i.setor.id_setor, nome=i.setor.nome) if (is_setor and i.setor is not None) else None,
-        indicante=None if ocultar_indicante else PessoaResumoOut(id_usuario=i.indicante.id_usuario, nome=i.indicante.nome),
+        setor=(
+            SetorResumoOut(id_setor=i.setor.id_setor, nome=i.setor.nome)
+            if (is_setor and i.setor is not None)
+            else None
+        ),
+        indicante=(
+            None
+            if ocultar_indicante
+            else PessoaResumoOut(id_usuario=i.indicante.id_usuario, nome=i.indicante.nome)
+        ),
         motivo=i.motivo,
         status=i.status,  # type: ignore[arg-type]
         id_reconhecimento=i.id_reconhecimento,

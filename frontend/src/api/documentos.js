@@ -4,7 +4,8 @@ import { DOCUMENTOS_MOCK_INICIAL } from "../mocks/documentos";
 export const DOCUMENTO_MAX_MB = 20;
 export const EXTENSOES_DOCUMENTO = [".pdf", ".docx"];
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 let documentosMemoria = [...DOCUMENTOS_MOCK_INICIAL];
 let proximoIdDocMock = 200;

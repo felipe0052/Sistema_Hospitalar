@@ -12,6 +12,8 @@ from app.core.database import Base, engine, get_db
 from app.core.exceptions import registrar_exception_handlers
 from app.routers import api_router
 
+settings.validar_seguranca()
+
 # Se estiver rodando em SQLite local (desenvolvimento sem container Oracle), garante tabelas criadas.
 if settings.DATABASE_URL.startswith("sqlite"):
     Base.metadata.create_all(bind=engine)
@@ -50,6 +52,9 @@ async def adicionar_headers_seguranca(request: Request, call_next) -> Response:
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if settings.em_producao:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if request.url.path.startswith(("/api/v1/auth", "/api/v1/usuarios")):
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Pragma", "no-cache")
     return response
 
 

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as authApi from "../api/auth";
-import { lerTokenSalvo, lerUsuarioSalvo, salvarSessaoStorage } from "../api/client";
+import { TOKEN_STORAGE_KEY, lerTokenSalvo, lerUsuarioSalvo, salvarSessaoStorage } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -8,7 +8,9 @@ function obterExpiracaoMs(token) {
   try {
     const partes = String(token || "").split(".");
     if (partes.length < 2) return Date.now() + 3600_000;
-    const base64 = partes[1].replace(/-/g, "+").replace(/_/g, "/");
+    const semPadding = partes[1].replace(/-/g, "+").replace(/_/g, "/");
+    const pad = (4 - (semPadding.length % 4)) % 4;
+    const base64 = semPadding + "=".repeat(pad);
     const payload = JSON.parse(atob(base64));
     return typeof payload.exp === "number" ? payload.exp * 1000 : Date.now() + 3600_000;
   } catch {
@@ -93,10 +95,19 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener("decos:unauthorized", onUnauthorized);
 
+    // Sincroniza encerramento de sessão entre abas (importante em estações compartilhadas do hospital)
+    const onStorage = (e) => {
+      if (e.key === TOKEN_STORAGE_KEY && !e.newValue) {
+        sair("Sessão encerrada em outra aba.");
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("focus", checarExpiracao);
       window.removeEventListener("decos:unauthorized", onUnauthorized);
+      window.removeEventListener("storage", onStorage);
     };
   }, [token, sair]);
 

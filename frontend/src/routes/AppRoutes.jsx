@@ -4,7 +4,6 @@ import AppLayout from "../components/layout/AppLayout";
 import QuickAccessFab from "../components/layout/QuickAccessFab";
 import AdminAcessoRapido from "../pages/AdminAcessoRapido";
 import AdminAniversariantes from "../pages/AdminAniversariantes";
-import AdminLinksAniversario from "../pages/AdminLinksAniversario";
 import AdminSetores from "../pages/AdminSetores";
 import AdminUsuarios from "../pages/AdminUsuarios";
 import Aniversariantes from "../pages/Aniversariantes";
@@ -123,7 +122,7 @@ export function AppRoutes() {
               <Route path="/onboarding" element={<Onboarding />} />
               <Route path="/perfil/integracoes" element={<Integracoes />} />
             </Route>
-            <Route path="/_componentes" element={<ComponentesDemo />} />
+            {import.meta.env.DEV && <Route path="/_componentes" element={<ComponentesDemo />} />}
             <Route path="/sem-permissao" element={<SemPermissao />} />
 
             <Route element={<PermissaoRoute perfis={["ADMIN", "RH"]} />}>

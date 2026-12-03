@@ -3,7 +3,8 @@ import { listarAvisos } from "./avisos";
 import { listarEventos } from "./eventos";
 import { MOCK_ANIVERSARIANTES } from "../mocks/portal";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 export async function obterDashboard() {
   if (useMocks) {

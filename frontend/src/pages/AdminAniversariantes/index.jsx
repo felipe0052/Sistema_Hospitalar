@@ -21,6 +21,7 @@ import {
   Table,
   useToast,
 } from "../../components/ui";
+import { urlHttpSegura } from "../../utils/security";
 
 const MENSAGEM_PADRAO =
   "O Hospital Decós parabeniza você pelo seu aniversário! Agradecemos por sua dedicação diária no cuidado aos pacientes e no fortalecimento da nossa equipe. Desejamos um novo ciclo repleto de saúde, conquistas e alegrias!";
@@ -240,16 +241,22 @@ export default function AdminAniversariantes() {
     {
       key: "url",
       header: "Link de Acesso",
-      render: (item) => (
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-[#0d9488] hover:underline break-all"
-        >
-          {item.url} ↗
-        </a>
-      ),
+      render: (item) => {
+        const hrefSeguro = urlHttpSegura(item.url);
+        if (!hrefSeguro) {
+          return <span className="text-xs text-[#94a3b8] break-all">{item.url}</span>;
+        }
+        return (
+          <a
+            href={hrefSeguro}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-[#0d9488] hover:underline break-all"
+          >
+            {item.url} ↗
+          </a>
+        );
+      },
     },
     {
       key: "ativo",

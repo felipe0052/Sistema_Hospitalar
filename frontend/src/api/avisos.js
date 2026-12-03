@@ -1,7 +1,8 @@
-import apiClient, { lerTokenSalvo, lerUsuarioSalvo } from "./client";
+import apiClient, { lerUsuarioSalvo } from "./client";
 import { AVISOS_MOCK_INICIAL } from "../mocks/avisos";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 let avisosMemoria = [...AVISOS_MOCK_INICIAL];
 let proximoIdMock = 100;
@@ -74,7 +75,7 @@ export async function listarAvisos(filtros = {}) {
 }
 
 export async function listarAvisosGestao(filtros = {}) {
-  if (useMocks || !lerTokenSalvo()) {
+  if (useMocks) {
     return filtrarAvisosMock(filtros, true);
   }
 

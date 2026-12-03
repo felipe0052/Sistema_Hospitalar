@@ -93,7 +93,10 @@ def test_reconhecimento_gera_exatamente_uma_notificacao_e_e_visivel_a_todos(clie
 
     detalhe = client.get(f"/api/v1/reconhecimentos/{criado['id_reconhecimento']}", headers=_colab(client))
     assert detalhe.status_code == 200
-    assert client.get(f"/api/v1/reconhecimentos/{criado['id_reconhecimento']}", headers=_marketing(client)).status_code == 404
+    res_mkt = client.get(
+        f"/api/v1/reconhecimentos/{criado['id_reconhecimento']}", headers=_marketing(client)
+    )
+    assert res_mkt.status_code == 404
     assert client.get("/api/v1/reconhecimentos/999", headers=_colab(client)).status_code == 404
 
 
@@ -254,8 +257,14 @@ def test_reconhecimento_por_setor_criacao_e_notificacao(client: TestClient, db_s
     rh = _rh(client)
 
     # Não autorizados recebem 403
-    assert client.post("/api/v1/reconhecimentos", headers=_marketing(client), json=_corpo_setor(id_setor)).status_code == 403
-    assert client.post("/api/v1/reconhecimentos", headers=_colab(client), json=_corpo_setor(id_setor)).status_code == 403
+    assert (
+        client.post("/api/v1/reconhecimentos", headers=_marketing(client), json=_corpo_setor(id_setor)).status_code
+        == 403
+    )
+    assert (
+        client.post("/api/v1/reconhecimentos", headers=_colab(client), json=_corpo_setor(id_setor)).status_code
+        == 403
+    )
 
     # RH cria reconhecimento para o setor inteiro
     res = client.post("/api/v1/reconhecimentos", headers=rh, json=_corpo_setor(id_setor))
@@ -288,10 +297,26 @@ def test_reconhecimento_sem_alvo_ou_com_ambos_retorna_422(client: TestClient, db
     rh = _rh(client)
 
     # Sem alvo
-    assert client.post("/api/v1/reconhecimentos", headers=rh, json={"tipo": "DESTAQUE", "titulo": "Sem alvo", "mensagem": "Texto"}).status_code == 422
+    res_sem = client.post(
+        "/api/v1/reconhecimentos",
+        headers=rh,
+        json={"tipo": "DESTAQUE", "titulo": "Sem alvo", "mensagem": "Texto"},
+    )
+    assert res_sem.status_code == 422
 
     # Com ambos
-    assert client.post("/api/v1/reconhecimentos", headers=rh, json={"id_colaborador": colab, "id_setor": setor, "tipo": "DESTAQUE", "titulo": "Ambos", "mensagem": "Texto"}).status_code == 422
+    res_ambos = client.post(
+        "/api/v1/reconhecimentos",
+        headers=rh,
+        json={
+            "id_colaborador": colab,
+            "id_setor": setor,
+            "tipo": "DESTAQUE",
+            "titulo": "Ambos",
+            "mensagem": "Texto",
+        },
+    )
+    assert res_ambos.status_code == 422
 
 
 def test_filtrar_reconhecimentos_por_alvo_tipo_e_setor(client: TestClient, db_session: Session):
@@ -408,6 +433,7 @@ def _criar_colaborador(
     db_session: Session, nome: str, email: str, id_setor: int, perfil: str = "COLABORADOR"
 ) -> Usuario:
     from datetime import date
+
     from app.core.security import gerar_hash_senha
 
     u = Usuario(
@@ -507,11 +533,16 @@ def test_escopo_colaborador_vs_setor_vs_lider_e_filtros(client: TestClient, db_s
     rh = _rh(client)
     rec_a = client.post("/api/v1/reconhecimentos", headers=rh, json=_corpo(colab_a.id_usuario, titulo="Rec A")).json()
     rec_b = client.post("/api/v1/reconhecimentos", headers=rh, json=_corpo(colab_b.id_usuario, titulo="Rec B")).json()
-    rec_ti = client.post("/api/v1/reconhecimentos", headers=rh, json=_corpo(admin_ti.id_usuario, titulo="Rec TI")).json()
-    rec_setor_uti = client.post("/api/v1/reconhecimentos", headers=rh, json=_corpo_setor(setor_uti.id_setor, titulo="Rec Setor UTI")).json()
+    rec_ti = client.post(
+        "/api/v1/reconhecimentos", headers=rh, json=_corpo(admin_ti.id_usuario, titulo="Rec TI")
+    ).json()
+    rec_setor_uti = client.post(
+        "/api/v1/reconhecimentos", headers=rh, json=_corpo_setor(setor_uti.id_setor, titulo="Rec Setor UTI")
+    ).json()
 
     headers_a = _colab(client)
-    token_b = client.post("/api/v1/auth/login", json={"email": "beatriz@decos.com.br", "senha": "Colab@123"}).json()["access_token"]
+    res_login_b = client.post("/api/v1/auth/login", json={"email": "beatriz@decos.com.br", "senha": "Colab@123"})
+    token_b = res_login_b.json()["access_token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # Colaborador A vê o próprio + do seu setor, mas não vê o individual de B nem o da TI

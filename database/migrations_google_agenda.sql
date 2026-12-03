@@ -1,5 +1,5 @@
 -- Migração para bancos já criados: tabelas da integração com o Google Agenda.
--- docker exec -i intranet-decos-oracle sqlplus -s decos/decos123@FREEPDB1 < database/migrations_google_agenda.sql
+-- docker exec -i intranet-decos-oracle sqlplus -s "${ORACLE_APP_USER}/${DB_PASSWORD}@FREEPDB1" < database/migrations_google_agenda.sql
 
 -- ===================== INTEGRAÇÃO GOOGLE AGENDA (opcional, por colaborador) =====================
 CREATE TABLE INTEGRACOES_GOOGLE (

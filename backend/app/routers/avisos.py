@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
-from app.core.config import settings
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_optional_user, require_roles
 from app.models.usuario import Usuario

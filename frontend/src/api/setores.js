@@ -1,7 +1,8 @@
 import apiClient from "./client";
 import { SETORES_MOCK } from "../mocks/setores";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 let setoresMemoria = SETORES_MOCK.map((s) => ({
   ...s,

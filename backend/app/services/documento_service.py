@@ -1,7 +1,9 @@
 """Regras de negócio de Documentos e POPs (UC06, UC07 — S3-T1 com versionamento)."""
 
+import io
 import unicodedata
 import uuid
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -161,7 +163,40 @@ def validar_arquivo_upload(nome_arquivo: str | None, conteudo: bytes) -> tuple[s
     if not conteudo.startswith(MAGIC_DOCX):
         msg = "O arquivo enviado não possui assinatura binária válida de DOCX (PK)."
         raise TipoArquivoNaoAceito(msg, erros={"arquivo": msg})
+    _validar_estrutura_docx(conteudo)
     return "docx", MIME_DOCX, nome_limpo
+
+
+_DOCX_MAX_ENTRADAS = 1000
+_DOCX_MAX_DESCOMPRIMIDO_BYTES = 100 * 1024 * 1024  # 100 MB (proteção contra Zip Bomb)
+
+
+def _validar_estrutura_docx(conteudo: bytes) -> None:
+    """Valida que o binário é realmente um pacote OOXML DOCX íntegro e seguro (anti-ZIP genérico e anti-Zip Bomb)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(conteudo)) as zf:
+            infos = zf.infolist()
+            if len(infos) > _DOCX_MAX_ENTRADAS:
+                msg = "O arquivo DOCX possui excesso de entradas internas."
+                raise TipoArquivoNaoAceito(msg, erros={"arquivo": msg})
+            nomes: set[str] = set()
+            total_descomprimido = 0
+            for info in infos:
+                nome_item = info.filename
+                if ".." in Path(nome_item).parts or nome_item.startswith(("/", "\\")):
+                    msg = "O arquivo DOCX contém estrutura interna inválida."
+                    raise TipoArquivoNaoAceito(msg, erros={"arquivo": msg})
+                total_descomprimido += max(info.file_size, 0)
+                if total_descomprimido > _DOCX_MAX_DESCOMPRIMIDO_BYTES:
+                    msg = "O arquivo DOCX excede o limite de tamanho descomprimido permitido."
+                    raise ArquivoMuitoGrande(msg, erros={"arquivo": msg})
+                nomes.add(nome_item)
+            if "[Content_Types].xml" not in nomes or "word/document.xml" not in nomes:
+                msg = "O arquivo enviado não possui estrutura interna válida de documento DOCX."
+                raise TipoArquivoNaoAceito(msg, erros={"arquivo": msg})
+    except (zipfile.BadZipFile, zipfile.LargeZipFile):
+        msg = "O arquivo enviado não é um documento DOCX válido ou está corrompido."
+        raise TipoArquivoNaoAceito(msg, erros={"arquivo": msg}) from None
 
 
 def converter_para_out(doc: Documento) -> DocumentoOut:
@@ -328,7 +363,12 @@ def caminho_arquivo(db: Session, id_doc: int, pode_ver_historico: bool = True) -
     doc = _obter_modelo_documento(db, id_doc)
     if doc.ativo != "S" and not pode_ver_historico:
         raise NaoEncontrado("Documento não encontrado.")
-    caminho = Path(settings.UPLOAD_DIR) / doc.url_arquivo
+    base_dir = Path(settings.UPLOAD_DIR).resolve()
+    caminho = (base_dir / str(doc.url_arquivo or "").lstrip("/\\")).resolve()
+    try:
+        caminho.relative_to(base_dir)
+    except ValueError as exc:
+        raise NaoEncontrado("Arquivo não encontrado no armazenamento.") from exc
     if not caminho.is_file():
         raise NaoEncontrado("Arquivo não encontrado no armazenamento.")
     return caminho, doc
@@ -488,7 +528,7 @@ def atualizar_documento(
         nova_chave = f"documentos/{uuid.uuid4().hex}.{ext}"
         servico_storage.salvar(conteudo, nova_chave, mime_type)
         doc.url_arquivo = nova_chave
-        doc.nome_arquivo = nome_limpo
+        doc.nome_arquivo = nome_limpo[:255]
         doc.mime_type = mime_type
         doc.tamanho_bytes = len(conteudo)
         doc.status_indexacao = "PENDENTE"  # arquivo novo: trechos antigos deixam de valer até reindexar

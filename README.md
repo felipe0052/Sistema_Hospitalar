@@ -43,14 +43,17 @@ Com o Docker ativo, abra o terminal na pasta `Sistema_Hospitalar` e execute:
 ```bash
 cd Sistema_Hospitalar
 
-# 1. Modo Docker Completo (sobe Oracle 23ai + Back-end + Front-end em containers com um único comando):
+# 1. Modo Docker Completo (gera .env local com segredos aleatórios na 1ª execução e sobe Oracle + Back-end + Front-end):
 ./iniciar.sh
 
-# 2. Criar e atualizar os usuários e senhas de teste no banco de desenvolvimento:
-docker compose exec backend python -m scripts.seed_usuarios
+# 2. (Apenas desenvolvimento/homologação) Criar usuários fictícios com senha definida por variável de ambiente:
+docker compose exec -e SEED_SENHA="<SENHA_DE_TESTE>" backend python -m scripts.seed_usuarios
 
-# 3. (Opcional) Popular o acervo de POPs e documentos hospitalares de exemplo:
-docker compose exec backend python -m scripts.seed_documentos
+# 3. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo:
+docker compose exec -e SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>" backend python -m scripts.seed_documentos
+
+# 4. (Produção / Entrega à empresa) Provisionar a conta real de administrador sem massa fictícia:
+docker compose exec backend python -m scripts.criar_admin
 
 # Alternativa: Modo Híbrido (sobe o Oracle no Docker e roda Back-end e Front-end locais com hot-reload):
 ./iniciar.sh --dev
@@ -67,14 +70,20 @@ docker compose exec backend python -m scripts.seed_documentos
 ```bash
 cd Sistema_Hospitalar
 
-# 1. Construir as imagens e iniciar todos os containers (Oracle + Back-end + Front-end):
+# 1. Copiar o modelo de variáveis de ambiente na raiz e definir senhas fortes no .env:
+cp .env.example .env
+
+# 2. Construir as imagens e iniciar todos os containers (Oracle + Back-end + Front-end):
 docker compose up -d --build
 
-# 2. Criar e atualizar os usuários e senhas de teste no banco de desenvolvimento:
-docker compose exec backend python -m scripts.seed_usuarios
+# 3. (Desenvolvimento) Criar os usuários de homologação informando a senha via SEED_SENHA:
+docker compose exec -e SEED_SENHA="<SENHA_DE_TESTE>" backend python -m scripts.seed_usuarios
 
-# 3. (Opcional) Popular o acervo de POPs e documentos hospitalares de exemplo:
-docker compose exec backend python -m scripts.seed_documentos
+# 4. (Produção) Criar o administrador real de forma interativa:
+docker compose exec backend python -m scripts.criar_admin
+
+# 5. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo:
+docker compose exec -e SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>" backend python -m scripts.seed_documentos
 
 # Para parar todos os containers preservando os dados do banco com segurança:
 docker compose down
@@ -97,7 +106,7 @@ cd Sistema_Hospitalar
 docker compose up -d oracle
 ```
 - Aguarde o container inicializar e ficar saudável (`healthy`). Verifique com: `docker compose ps`.
-- **Parâmetros de Conexão (DBeaver / VS Code):** Host `localhost`, Porta `1521`, Service Name `FREEPDB1`, Usuário `decos`, Senha: o valor de `DB_PASSWORD` do seu `.env`.
+- **Parâmetros de Conexão (DBeaver / VS Code):** Host `127.0.0.1`, Porta `1521`, Service Name `FREEPDB1`, Usuário `decos` (`ORACLE_APP_USER`), Senha: o valor de `DB_PASSWORD` do seu `.env` local.
 
 #### Passo 2 — Configurar e Iniciar o Back-end (FastAPI)
 
@@ -181,13 +190,16 @@ npm run dev
 
 ---
 
-### 1.4. Usuários de Teste (Criados pelo Seed)
+### 1.4. Perfis de Acesso e Provisionamento Seguro
 
-> As senhas de desenvolvimento ficam somente em `backend/scripts/seed_usuarios.py` (ou nas variáveis `SEED_SENHA_*`). Nunca rode o seed em produção — ele é bloqueado quando `APP_ENV=production`.
+> [!IMPORTANT]
+> **Segurança para Entrega em Produção:** Nenhuma senha padrão fica fixa no código ou exposta na documentação.
+> - **Em produção (`APP_ENV=production`)**, execute `python -m scripts.criar_admin` para cadastrar o administrador inicial com uma senha forte (o script de seed fictício é bloqueado automaticamente em produção).
+> - **Em desenvolvimento/homologação local**, execute `SEED_SENHA="<sua-senha-local>" python -m scripts.seed_usuarios` (se `SEED_SENHA` for omitida em dev, uma senha aleatória temporária é gerada e exibida uma única vez no terminal). O seed nunca sobrescreve a senha de contas já existentes.
 
-O script `python -m scripts.seed_usuarios` configura os seguintes perfis padrão para homologação das regras de negócio e controle de permissões:
+Os perfis criados pelo seed de homologação local são:
 
-| Perfil | E-mail | Status | Permissões Principais |
+| Perfil | E-mail (Homologação) | Status | Permissões Principais |
 | :--- | :--- | :---: | :--- |
 | **Administrador** | `admin@decos.com.br` | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |
 | **RH** | `rh@decos.com.br` | `ATIVO` | Cadastro e edição de colaboradores comuns, concessão de reconhecimentos, triagem de indicações, gestão de POPs e FAQ. |

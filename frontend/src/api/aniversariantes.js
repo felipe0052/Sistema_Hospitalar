@@ -2,7 +2,8 @@ import apiClient from "./client";
 import { MOCK_ANIVERSARIANTES } from "../mocks/portal";
 import { USUARIOS_MOCK } from "../mocks/usuarios";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 function semAcentos(str = "") {
   return String(str)

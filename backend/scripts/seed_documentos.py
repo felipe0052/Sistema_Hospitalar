@@ -267,7 +267,12 @@ def _enviar_pops_com_cliente(client: Any, base_prefix: str = "/api/v1") -> int:
     arquivos = garantir_arquivos_exemplos_disco()
 
     email_admin = os.getenv("SEED_ADMIN_EMAIL", "admin@decos.com.br")
-    senha_admin = os.getenv("SEED_ADMIN_PASSWORD", "Admin@123")
+    senha_admin = os.getenv("SEED_ADMIN_PASSWORD") or os.getenv("SEED_SENHA")
+    if not senha_admin:
+        raise RuntimeError(
+            "Defina a variável de ambiente SEED_ADMIN_PASSWORD (ou SEED_SENHA) com a senha do administrador "
+            "antes de executar scripts.seed_documentos."
+        )
 
     res_login = client.post(
         f"{base_prefix}/auth/login",

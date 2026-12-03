@@ -1,7 +1,8 @@
-import apiClient, { lerTokenSalvo } from "./client";
+import apiClient from "./client";
 import { USUARIOS_MOCK } from "../mocks/usuarios";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 function filtrarUsuariosMock(filtros = {}) {
   let lista = [...USUARIOS_MOCK];
@@ -29,7 +30,7 @@ function filtrarUsuariosMock(filtros = {}) {
 }
 
 export async function listarUsuarios(filtros = {}) {
-  if (useMocks || !lerTokenSalvo()) {
+  if (useMocks) {
     return filtrarUsuariosMock(filtros);
   }
 

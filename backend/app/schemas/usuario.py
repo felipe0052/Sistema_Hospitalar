@@ -23,7 +23,7 @@ _FUSO_PADRAO = ZoneInfo("America/Sao_Paulo")
 
 
 def eh_aniversario_hoje(data_nascimento: date | None, hoje: date | None = None) -> bool:
-    """Verifica se a data de nascimento corresponde ao dia/mês atual em America/Sao_Paulo (29/02 -> 28/02 em ano não bissexto)."""
+    """Verifica se a data corresponde ao dia/mês atual em America/Sao_Paulo (29/02 -> 28/02 em ano não bissexto)."""
     if data_nascimento is None:
         return False
     if hoje is None:
@@ -38,9 +38,11 @@ def eh_aniversario_hoje(data_nascimento: date | None, hoje: date | None = None) 
 
 
 def validar_regra_senha(senha: str) -> str:
-    """Regra de senha (§9 e S1-T4): mínimo 8 caracteres, pelo menos 1 letra e 1 número."""
+    """Regra de senha (§9 e S1-T4): mínimo 8 caracteres, máximo 72 bytes UTF-8 (bcrypt), 1 letra e 1 número."""
     if len(senha) < 8:
         raise ValueError("A senha deve ter no mínimo 8 caracteres.")
+    if len(senha.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter no máximo 72 bytes.")
     if not _TEM_LETRA.search(senha) or not _TEM_NUMERO.search(senha):
         raise ValueError("A senha deve conter pelo menos 1 letra e 1 número.")
     return senha

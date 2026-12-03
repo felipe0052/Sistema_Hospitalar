@@ -1,7 +1,8 @@
 import apiClient from "./client";
 import { USUARIOS_MOCK } from "../mocks/usuarios";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 export const MSG_LOGIN_INVALIDO = "E-mail ou senha inválidos. Procure o ADMIN.";
 

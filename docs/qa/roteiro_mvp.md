@@ -7,15 +7,15 @@
 ## 1. Pré-condições e Credenciais de Teste (§9 do Contexto Global)
 
 - Ambiente integrado ativo (`docker compose up -d` ou back-end em `http://localhost:8000` + front-end em `http://localhost:5173`).
-- Massa de dados inicial carregada via `database/init/` + `scripts/seed_usuarios.py` + `scripts/seed_documentos.py`.
+- Massa de dados inicial de homologação carregada com `SEED_SENHA="<SENHA_DE_HOMOLOGACAO>" python -m scripts.seed_usuarios` + `SEED_ADMIN_PASSWORD="<SENHA_DE_HOMOLOGACAO>" python -m scripts.seed_documentos`.
 
 | Perfil | E-mail | Senha | Status |
 |---|---|---|---|
-| **ADMIN** | `admin@decos.com.br` | `Admin@123` | `ATIVO` |
-| **COLABORADOR** | `colaborador@decos.com.br` | `Colab@123` | `ATIVO` |
-| **RH** | `rh@decos.com.br` | `Rh@12345` | `ATIVO` |
-| **MARKETING** | `marketing@decos.com.br` | `Mkt@12345` | `ATIVO` |
-| **INATIVO** | `inativo@decos.com.br` | `Inativo@123` | `INATIVO` |
+| **ADMIN** | `admin@decos.com.br` | `<SEED_SENHA>` | `ATIVO` |
+| **COLABORADOR** | `colaborador@decos.com.br` | `<SEED_SENHA>` | `ATIVO` |
+| **RH** | `rh@decos.com.br` | `<SEED_SENHA>` | `ATIVO` |
+| **MARKETING** | `marketing@decos.com.br` | `<SEED_SENHA>` | `ATIVO` |
+| **INATIVO** | `inativo@decos.com.br` | `<SEED_SENHA>` | `INATIVO` |
 
 ---
 
@@ -26,7 +26,7 @@
 |---|---|---|---|
 | **CT-UC01-01** | Login válido com os 4 perfis ativos | 1. Acessar `/login`.<br>2. Informar credenciais válidas de Admin, RH, Marketing ou Colaborador e clicar em **Entrar**. | Redireciona para `/` (Dashboard), armazena token JWT no `localStorage` e exibe nome, cargo e badge do perfil no Header. |
 | **CT-UC01-02** | Senha incorreta ou e-mail inexistente | 1. Informar e-mail válido e senha errada.<br>2. Clicar em **Entrar**. | HTTP 401 — Exibe alerta `"E-mail ou senha inválidos"` sem recarregar a página. |
-| **CT-UC01-03** | Tentativa de login de usuário inativo | 1. Informar `inativo@decos.com.br` / `Inativo@123`.<br>2. Clicar em **Entrar**. | HTTP 401 — Exibe a mesma mensagem de credenciais inválidas: `"E-mail ou senha inválidos. Procure o ADMIN."`. |
+| **CT-UC01-03** | Tentativa de login de usuário inativo | 1. Informar `inativo@decos.com.br` e a `<SEED_SENHA>` configurada.<br>2. Clicar em **Entrar**. | HTTP 401 — Exibe a mesma mensagem de credenciais inválidas: `"E-mail ou senha inválidos. Procure o ADMIN."`. |
 | **CT-UC01-04** | Proteção contra força bruta (RNF03) | 1. Realizar 5 tentativas consecutivas com senha incorreta para o mesmo e-mail em menos de 15 minutos.<br>2. Tentar uma 6ª vez. | HTTP 429 — Bloqueia novas tentativas por 15 minutos com mensagem explicativa. |
 
 ---

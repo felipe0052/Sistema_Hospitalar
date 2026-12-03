@@ -1,7 +1,7 @@
 -- ===========================================================================
 -- Semana 5 (S5-T1) — Extras: roda em cima do banco do MVP, sem apagar dados.
 -- Bancos já criados (init só roda na 1ª subida do container):
---   docker exec -i intranet-decos-oracle sqlplus -s decos/decos123@FREEPDB1 < database/init/04_ddl_extras.sql
+--   docker exec -i intranet-decos-oracle sqlplus -s "${ORACLE_APP_USER}/${DB_PASSWORD}@FREEPDB1" < database/init/04_ddl_extras.sql
 -- Observação: VERSAO/ATIVO de DOCUMENTOS e as tabelas do Google Agenda (INTEGRACOES_GOOGLE,
 -- EVENTOS_GOOGLE) já existem nas migrations anteriores e não são recriadas aqui.
 -- ===========================================================================

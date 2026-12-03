@@ -22,8 +22,8 @@ npm install
 npm run dev -- --host localhost
 ```
 
-Acesse http://localhost:5173. O seed existente fornece a conta de demonstração
-`mariana.ferreira@decos.com.br`, senha `decos123`. Ela é apenas para desenvolvimento.
+Acesse http://localhost:5173. Em desenvolvimento, execute o seed informando `SEED_SENHA` no ambiente
+para criar contas de demonstração (nenhuma senha fica fixa no código).
 Nenhuma conta é autenticada automaticamente e a senha não é gravada no navegador.
 O endereço da API é configurável por `VITE_API_URL` (ver `.env.example`).
 

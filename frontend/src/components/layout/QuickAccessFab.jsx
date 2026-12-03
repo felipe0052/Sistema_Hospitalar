@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { listarAcessosRapidos } from "../../api/acessosRapidos";
 import { useAuth } from "../../contexts/AuthContext";
 import symbol from "../../imports/Decos_Hospital_Simbolo_Transparente_v2.png";
+import { urlHttpSegura } from "../../utils/security";
 import "./QuickAccessFab.css";
 
 const ICON_PATHS = {
@@ -168,10 +169,13 @@ export function QuickAccessFab() {
               )}
             </div>
           ) : (
-            itens.map((item) => (
+            itens
+              .map((item) => ({ item, hrefSeguro: urlHttpSegura(item.url) }))
+              .filter(({ hrefSeguro }) => Boolean(hrefSeguro))
+              .map(({ item, hrefSeguro }) => (
               <a
                 key={item.id}
-                href={item.url}
+                href={hrefSeguro}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setAberto(false)}

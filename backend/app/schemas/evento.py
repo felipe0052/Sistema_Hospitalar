@@ -15,7 +15,7 @@ class SetorEventoOut(BaseModel):
 
 class EventoIn(BaseModel):
     titulo: str = Field(min_length=3, max_length=200)
-    descricao: str | None = None
+    descricao: str | None = Field(default=None, max_length=10000)
     categoria: CategoriaEventoLiteral = "OUTRO"
     data_inicio: datetime
     data_fim: datetime | None = None

@@ -5,7 +5,7 @@ from app.schemas.usuario import UsuarioOut
 
 class LoginRequest(BaseModel):
     email: EmailStr = Field(max_length=150)
-    senha: str = Field(min_length=1)
+    senha: str = Field(min_length=1, max_length=128)
 
     @field_validator("email", mode="before")
     @classmethod

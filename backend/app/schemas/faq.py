@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class FaqIn(BaseModel):
     pergunta: str = Field(min_length=5, max_length=500)
-    resposta: str = Field(min_length=1)
+    resposta: str = Field(min_length=1, max_length=20000)
     categoria: str = Field(min_length=1, max_length=100)
     ordem: int = Field(default=0, ge=0)
 

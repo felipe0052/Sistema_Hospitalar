@@ -265,7 +265,7 @@ def test_homologacao_mvp_fluxo_completo_uc01_a_uc12(
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
     monkeypatch.setattr(storage_service, "_storage_instance", None)
 
-    # UC01: Login válido (Admin, RH, Marketing, Colaborador), senha inválida (401) e inativo (401 com mensagem unificada)
+    # UC01: Login válido (Admin, RH, Marketing, Colaborador), senha inválida (401) e inativo (401 unificado)
     login_errado = client.post("/api/v1/auth/login", json={"email": "admin@decos.com.br", "senha": "Errada123"})
     assert login_errado.status_code == 401
     assert login_errado.json()["detail"] == "E-mail ou senha inválidos. Procure o ADMIN."
@@ -427,7 +427,8 @@ def test_modo_visitante_restricoes_e_telas_publicas_a1(client: TestClient):
     """
     A1 — Modo visitante vs. modo logado:
     - Visitante (sem token) recebe 401 em /aniversariantes, /reconhecimentos e /notificacoes.
-    - Visitante recebe 200 em /avisos, /eventos, /diretorio (sem e-mail), /documentos, /faq, /acessos-rapidos e /dashboard (sem dados de aniversário).
+    - Visitante recebe 200 em /avisos, /eventos, /diretorio (sem e-mail), /documentos, /faq,
+      /acessos-rapidos e /dashboard (sem dados de aniversário).
     """
     # Endpoints restritos a usuários logados -> 401
     for rota_privada in (
@@ -463,5 +464,328 @@ def test_modo_visitante_restricoes_e_telas_publicas_a1(client: TestClient):
     dados_dash = res_dash.json()
     assert dados_dash["aniversariantes_hoje"] == []
     assert dados_dash["total_aniversariantes_mes"] == 0
+
+
+def test_login_ignora_x_forwarded_for_e_bloqueia_mesmo_trocando_ip(client: TestClient):
+    auth_service.limpar_tentativas_login()
+    for i in range(5):
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "rh@decos.com.br", "senha": "errada123"},
+            headers={"X-Forwarded-For": f"10.0.0.{i}"},
+        )
+        assert res.status_code == 401
+
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "rh@decos.com.br", "senha": "errada123"},
+        headers={"X-Forwarded-For": "10.0.0.99"},
+    )
+    assert res.status_code == 429
+    auth_service.limpar_tentativas_login()
+
+
+def test_login_email_inexistente_tambem_confere_hash(client: TestClient):
+    auth_service.limpar_tentativas_login()
+    with patch("app.services.auth_service.verificar_senha", return_value=False) as verificar:
+        res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "naoexiste@decos.com.br", "senha": "qualquer123"},
+        )
+    assert res.status_code == 401
+    assert verificar.call_count == 1
+    auth_service.limpar_tentativas_login()
+
+
+def test_respostas_sensiveis_nao_expoem_senha_e_enviam_cache_no_store(client: TestClient):
+    headers = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    respostas = [
+        client.post("/api/v1/auth/login", json={"email": "admin@decos.com.br", "senha": "Admin@123"}),
+        client.get("/api/v1/auth/me", headers=headers),
+        client.get("/api/v1/usuarios", headers=headers),
+        client.get("/api/v1/usuarios/1", headers=headers),
+    ]
+    for res in respostas:
+        assert res.status_code == 200
+        assert "senha" not in res.text.lower()
+        assert "$2b$" not in res.text
+        assert res.headers.get("cache-control") == "no-store"
+        assert res.headers.get("permissions-policy") is not None
+
+
+def test_senha_maior_que_72_bytes_retorna_422(client: TestClient):
+    headers = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    res = client.post(
+        "/api/v1/usuarios",
+        headers=headers,
+        json={"nome": "Senha Longa", "email": "longa@decos.com.br", "senha": "a1" + "b" * 90},
+    )
+    assert res.status_code == 422
+
+
+def test_trocar_email_invalida_sessao_antiga(client: TestClient):
+    headers_admin = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    headers_colab = _obter_headers(client, "colaborador@decos.com.br", "Colab@123")
+    me = client.get("/api/v1/auth/me", headers=headers_colab).json()
+
+    res = client.put(
+        f"/api/v1/usuarios/{me['id_usuario']}",
+        headers=headers_admin,
+        json={"nome": me["nome"], "email": "colaborador.novo@decos.com.br"},
+    )
+    assert res.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers_colab).status_code == 401
+
+
+def test_configuracao_insegura_bloqueada_em_producao():
+    from app.core.config import Settings, verificar_configuracao_producao
+
+    db_forte = "oracle+oracledb://decos:SenhaForte#Prod2026@oracle:1521/?service_name=FREEPDB1"
+
+    # JWT padrão em produção -> bloqueado
+    with pytest.raises(RuntimeError):
+        verificar_configuracao_producao(
+            Settings(
+                APP_ENV="production",
+                DATABASE_URL=db_forte,
+                CORS_ORIGINS="https://intranet.decos.com.br",
+                JWT_SECRET="troque-por-um-valor-grande-e-aleatorio",
+            )
+        )
+
+    # JWT curto em produção -> bloqueado
+    with pytest.raises(RuntimeError):
+        verificar_configuracao_producao(
+            Settings(
+                APP_ENV="production",
+                DATABASE_URL=db_forte,
+                CORS_ORIGINS="https://intranet.decos.com.br",
+                JWT_SECRET="curto",
+            )
+        )
+
+    # Senha padrão de banco em produção -> bloqueado
+    with pytest.raises(RuntimeError):
+        verificar_configuracao_producao(
+            Settings(
+                APP_ENV="production",
+                DATABASE_URL="oracle+oracledb://decos:decos123@oracle:1521/?service_name=FREEPDB1",
+                CORS_ORIGINS="https://intranet.decos.com.br",
+                JWT_SECRET="x" * 48,
+            )
+        )
+
+    # CORS curinga em produção -> bloqueado
+    with pytest.raises(RuntimeError):
+        verificar_configuracao_producao(
+            Settings(
+                APP_ENV="production",
+                DATABASE_URL=db_forte,
+                CORS_ORIGINS="*",
+                JWT_SECRET="x" * 48,
+            )
+        )
+
+    # Configuração forte em produção -> aprovada
+    verificar_configuracao_producao(
+        Settings(
+            APP_ENV="production",
+            DATABASE_URL=db_forte,
+            CORS_ORIGINS="https://intranet.decos.com.br",
+            JWT_SECRET="x" * 48,
+        )
+    )
+
+    # Desenvolvimento local -> permitido
+    verificar_configuracao_producao(
+        Settings(
+            APP_ENV="development",
+            DATABASE_URL="sqlite:///:memory:",
+            CORS_ORIGINS="http://localhost:5173",
+            JWT_SECRET="dev-only-jwt-secret-nao-usar-em-producao",
+        )
+    )
+
+
+def test_zip_generico_disfarcado_de_docx_rejeitado_com_415(client: TestClient, tmp_path: Path, monkeypatch):
+    import io
+    import zipfile
+
+    from app.core.config import settings
+    from app.storage import storage_service
+
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr(storage_service, "_storage_instance", None)
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("payload.exe", b"nao e docx")
+
+    headers_admin = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    res = client.post(
+        "/api/v1/documentos",
+        headers=headers_admin,
+        data={"titulo": "ZIP Disfarçado de DOCX", "tipo": "DOCUMENTO"},
+        files={"arquivo": ("falso.docx", buf.getvalue(), "application/octet-stream")},
+    )
+    assert res.status_code == 415
+
+
+def test_sanitizador_aviso_bloqueia_url_protocol_relative_e_javascript_ofuscado(client: TestClient):
+    headers_admin = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    res = client.post(
+        "/api/v1/avisos",
+        headers=headers_admin,
+        json={
+            "titulo": "Teste Sanitização Links",
+            "conteudo": (
+                '<p>Aviso <a href="//evil.example/phish">falso</a> '
+                '<a href="&#106;avascript:alert(1)">xss</a> '
+                '<a href="/avisos">interno</a></p>'
+            ),
+            "categoria": "COMUNICADO",
+        },
+    )
+    assert res.status_code == 201
+    html = res.json()["conteudo"]
+    assert "//evil.example" not in html
+    assert "javascript:" not in html.lower()
+    assert '<a href="/avisos">interno</a>' in html
+
+
+def test_notificacao_reconhecimento_respeita_escopo_do_usuario(client: TestClient, db_session: Session):
+    from app.models.usuario import Usuario
+
+    colab = db_session.query(Usuario).filter(Usuario.email == "colaborador@decos.com.br").one()
+    headers_rh = _obter_headers(client, "rh@decos.com.br", "Rh@12345")
+    headers_colab = _obter_headers(client, "colaborador@decos.com.br", "Colab@123")
+    headers_mkt = _obter_headers(client, "marketing@decos.com.br", "Mkt@12345")
+
+    res = client.post(
+        "/api/v1/reconhecimentos",
+        headers=headers_rh,
+        json={
+            "id_colaborador": colab.id_usuario,
+            "tipo": "DESTAQUE",
+            "titulo": "Reconhecimento confidencial UTI",
+            "mensagem": "Parabéns pelo excelente atendimento na UTI.",
+        },
+    )
+    assert res.status_code == 201
+
+    # O próprio colaborador reconhecido e o RH enxergam a notificação
+    assert client.get("/api/v1/notificacoes", headers=headers_colab).json()["total"] == 1
+    assert client.get("/api/v1/notificacoes", headers=headers_rh).json()["total"] == 1
+    # Marketing (outro setor, fora do escopo) NÃO enxerga a notificação do reconhecimento alheio
+    assert client.get("/api/v1/notificacoes", headers=headers_mkt).json()["total"] == 0
+
+
+def test_google_agenda_oauth_anti_confusao_token_anti_replay_e_revogacao_ao_inativar(
+    client: TestClient, db_session: Session, monkeypatch
+):
+    from urllib.parse import parse_qs, urlparse
+
+    from app.core.config import settings
+    from app.models.google_agenda import IntegracaoGoogle
+    from app.models.usuario import Usuario
+    from app.services import google_agenda_service as gsvc
+
+    class _RespFake:
+        def __init__(self, status_code=200, data=None):
+            self.status_code = status_code
+            self._data = data or {}
+            self.content = b"1"
+
+        def json(self):
+            return self._data
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "cid.apps.googleusercontent.com")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "segredo-teste")
+    monkeypatch.setattr(
+        gsvc,
+        "_post_form",
+        lambda url, data: _RespFake(200, {"access_token": "at", "refresh_token": "rt-ok"}),
+    )
+
+    headers_colab = _obter_headers(client, "colaborador@decos.com.br", "Colab@123")
+    bearer_token = headers_colab["Authorization"].split(" ", 1)[1]
+
+    # 1. Token de acesso Bearer NÃO pode ser usado como state OAuth
+    res_confusao = client.get(
+        "/api/v1/google-agenda/callback",
+        params={"code": "abc", "state": bearer_token},
+        follow_redirects=False,
+    )
+    assert res_confusao.headers["location"].endswith("google=erro")
+
+    # 2. Fluxo OAuth válido funciona uma vez e replay do mesmo state falha
+    url_auth = client.get("/api/v1/google-agenda/conectar", headers=headers_colab).json()["url"]
+    state_valido = parse_qs(urlparse(url_auth).query)["state"][0]
+
+    res_ok = client.get(
+        "/api/v1/google-agenda/callback",
+        params={"code": "abc", "state": state_valido},
+        follow_redirects=False,
+    )
+    assert res_ok.headers["location"].endswith("google=conectado")
+
+    res_replay = client.get(
+        "/api/v1/google-agenda/callback",
+        params={"code": "abc", "state": state_valido},
+        follow_redirects=False,
+    )
+    assert res_replay.headers["location"].endswith("google=erro")
+
+    # 3. Ao inativar o colaborador, sua integração Google Agenda é revogada/apagada
+    colab = db_session.query(Usuario).filter(Usuario.email == "colaborador@decos.com.br").one()
+    assert db_session.get(IntegracaoGoogle, colab.id_usuario) is not None
+
+    headers_admin = _obter_headers(client, "admin@decos.com.br", "Admin@123")
+    res_inativar = client.patch(
+        f"/api/v1/usuarios/{colab.id_usuario}/acesso",
+        headers=headers_admin,
+        json={"status": "INATIVO"},
+    )
+    assert res_inativar.status_code == 200
+    db_session.expire_all()
+    assert db_session.get(IntegracaoGoogle, colab.id_usuario) is None
+
+
+def test_seed_usuarios_bloqueado_em_producao(monkeypatch):
+    from app.core.config import settings
+    from scripts import seed_usuarios
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.delenv("ALLOW_SEED_IN_PROD", raising=False)
+    with pytest.raises(RuntimeError, match="bloqueado em produção"):
+        seed_usuarios.executar_seed()
+
+
+def test_rh_nao_edita_marketing_nem_admin_apenas_colaborador_e_proprio(
+    client: TestClient, db_session: Session
+):
+    from app.models.usuario import Usuario
+
+    headers_rh = _obter_headers(client, "rh@decos.com.br", "Rh@12345")
+    rh = db_session.query(Usuario).filter(Usuario.email == "rh@decos.com.br").one()
+    mkt = db_session.query(Usuario).filter(Usuario.email == "marketing@decos.com.br").one()
+
+    # RH não pode editar usuário MARKETING -> 403
+    res_mkt = client.put(
+        f"/api/v1/usuarios/{mkt.id_usuario}",
+        headers=headers_rh,
+        json={"nome": "Tentativa Alterar Marketing", "email": mkt.email},
+    )
+    assert res_mkt.status_code == 403
+
+    # RH pode editar o próprio cadastro -> 200
+    res_self = client.put(
+        f"/api/v1/usuarios/{rh.id_usuario}",
+        headers=headers_rh,
+        json={"nome": "Patrícia Nunes Atualizada", "email": rh.email},
+    )
+    assert res_self.status_code == 200
+
+
 
 

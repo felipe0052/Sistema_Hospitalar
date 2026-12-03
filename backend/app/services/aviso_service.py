@@ -1,12 +1,11 @@
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import PurePosixPath
-from app.core.config import settings
-from app.services import imagem_service, notificacao_service
 
 from sqlalchemy import case, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
 from app.core.exceptions import ArquivoMuitoGrande, NaoEncontrado, RegraNegocio
 from app.models.aviso import Aviso
 from app.models.setor import Setor
@@ -21,7 +20,7 @@ from app.schemas.aviso import (
     SetorAvisoOut,
     extrair_resumo_sem_html,
 )
-from app.services import notificacao_service
+from app.services import imagem_service, notificacao_service
 from app.storage.storage_service import get_storage_service
 
 PERFIS_GESTAO_AVISOS = ("ADMIN", "RH", "MARKETING")

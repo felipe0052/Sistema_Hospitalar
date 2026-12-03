@@ -9,12 +9,14 @@ from datetime import date, datetime, time
 
 from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
+from app.core.escopo import PERFIS_VISAO_TOTAL, setores_liderados
 from app.core.exceptions import NaoEncontrado
 from app.models.aviso import Aviso
 from app.models.evento import Evento
 from app.models.notificacao import Notificacao, NotificacaoLida
+from app.models.reconhecimento import Reconhecimento
 from app.models.usuario import Usuario
 from app.schemas.notificacao import NotificacaoOut, PaginadoNotificacoesOut
 
@@ -121,6 +123,30 @@ def _consulta_visiveis(db: Session, usuario: Usuario):
             )
         else:
             query = query.filter(or_(Notificacao.tipo != "NOTICIA", Aviso.id_setor.is_(None)))
+
+    if usuario.perfil not in PERFIS_VISAO_TOTAL:
+        liderados = setores_liderados(db, usuario)
+        colab_recon = aliased(Usuario)
+        query = query.outerjoin(
+            Reconhecimento,
+            and_(Notificacao.tipo == "RECONHECIMENTO", Reconhecimento.id_reconhecimento == Notificacao.id_referencia),
+        ).outerjoin(
+            colab_recon,
+            colab_recon.id_usuario == Reconhecimento.id_colaborador,
+        )
+        condicoes_recon = [
+            Notificacao.tipo != "RECONHECIMENTO",
+            Reconhecimento.id_colaborador == usuario.id_usuario,
+        ]
+        if usuario.id_setor is not None:
+            condicoes_recon.append(
+                and_(Reconhecimento.alvo_tipo == "SETOR", Reconhecimento.id_setor == usuario.id_setor)
+            )
+        if liderados:
+            condicoes_recon.extend(
+                [Reconhecimento.id_setor.in_(liderados), colab_recon.id_setor.in_(liderados)]
+            )
+        query = query.filter(or_(*condicoes_recon))
     return query
 
 
@@ -188,5 +214,10 @@ def marcar_lida(db: Session, usuario: Usuario, id_notificacao: int) -> None:
 def marcar_todas_lidas(db: Session, usuario: Usuario) -> None:
     pendentes = _consulta_visiveis(db, usuario).filter(NotificacaoLida.id_notificacao.is_(None)).all()
     for notificacao, _ in pendentes:
-        db.add(NotificacaoLida(id_usuario=usuario.id_usuario, id_notificacao=notificacao.id_notificacao))
+        try:
+            with db.begin_nested():
+                db.add(NotificacaoLida(id_usuario=usuario.id_usuario, id_notificacao=notificacao.id_notificacao))
+                db.flush()
+        except IntegrityError:
+            pass
     db.commit()

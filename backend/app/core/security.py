@@ -33,12 +33,13 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
 
 
 def criar_token(usuario: Any) -> str:
-    """Cria token JWT HS256 com payload {sub, perfil, ver, exp} (§5 do Contexto Global)."""
+    """Cria token JWT HS256 com payload {sub, perfil, ver, typ, exp} (§5 do Contexto Global)."""
     exp = datetime.now(UTC) + timedelta(minutes=settings.JWT_EXPIRES_MINUTES)
     payload = {
         "sub": str(usuario.id_usuario),
         "perfil": str(usuario.perfil),
         "ver": int(usuario.versao_token),
+        "typ": "access",
         "exp": exp,
     }
     if _USE_PYJWT:
@@ -48,10 +49,16 @@ def criar_token(usuario: Any) -> str:
 
 
 def decodificar_token(token: str) -> dict[str, Any]:
-    """Decodifica e valida token JWT; lança NaoAutorizado (401) se inválido ou expirado."""
+    """Decodifica e valida token JWT; lança NaoAutorizado (401) se inválido, expirado ou de tipo incorreto."""
     try:
         if _USE_PYJWT:
-            return _pyjwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
-        return _jose_jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
+            payload = _pyjwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
+        else:
+            payload = _jose_jwt.decode(token, settings.JWT_SECRET, algorithms=[ALGORITHM])
     except Exception as exc:
         raise NaoAutorizado("Sessão expirada. Faça login novamente.") from exc
+
+    tipo = payload.get("typ")
+    if tipo is not None and tipo != "access":
+        raise NaoAutorizado("Sessão expirada. Faça login novamente.")
+    return payload

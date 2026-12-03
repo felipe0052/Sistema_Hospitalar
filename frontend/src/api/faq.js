@@ -1,7 +1,8 @@
 import apiClient from "./client";
 import { FAQ_MOCK_INICIAL } from "../mocks/faq";
 
-const useMocks = String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
+const useMocks =
+  Boolean(import.meta.env?.DEV) && String(import.meta.env?.VITE_USE_MOCKS).toLowerCase() === "true";
 
 let faqsMemoria = [...FAQ_MOCK_INICIAL];
 let proximoIdFaqMock = 100;

@@ -1,5 +1,7 @@
 """Testes automatizados da API de Documentos/POPs e StorageService (UC06, UC07 — S3-T1 com versionamento)."""
 
+import io
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,7 +16,22 @@ from app.services import documento_service
 from app.storage import storage_service
 
 PDF_PADRAO = b"%PDF-1.4\n%conteudo de teste\n"
-DOCX_PADRAO = b"PK\x03\x04conteudo de teste"
+
+
+def _gerar_docx_valido(conteudo_extra: bytes = b"Documento DOCX Hospital Decos") -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types/>')
+        zf.writestr(
+            "word/document.xml",
+            b'<?xml version="1.0" encoding="UTF-8"?><w:document><w:body><w:p>'
+            + conteudo_extra
+            + b"</w:p></w:body></w:document>",
+        )
+    return buf.getvalue()
+
+
+DOCX_PADRAO = _gerar_docx_valido()
 
 
 def _obter_headers(client: TestClient, email: str = "admin@decos.com.br", senha: str = "Admin@123") -> dict[str, str]:
@@ -33,10 +50,6 @@ def _gerar_pdf_valido(texto: str = "Procedimento Operacional Padrao Hospital Dec
         "trailer << /Root 1 0 R >>\n%%EOF\n"
     )
     return corpo.encode("latin-1", errors="ignore")
-
-
-def _gerar_docx_valido(conteudo_extra: bytes = b"Documento DOCX Hospital Decos") -> bytes:
-    return b"PK\x03\x04\x14\x00\x00\x00\x08\x00" + conteudo_extra
 
 
 def _enviar(client: TestClient, headers: dict[str, str], nome: str = "pop.pdf", conteudo: bytes = PDF_PADRAO, **dados):

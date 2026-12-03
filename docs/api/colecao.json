@@ -15,6 +15,11 @@
       "key": "token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "admin_password",
+      "value": "",
+      "type": "string"
     }
   ],
   "auth": {
@@ -48,7 +53,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@decos.com.br\",\n  \"senha\": \"Admin@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@decos.com.br\",\n  \"senha\": \"{{admin_password}}\"\n}"
             },
             "url": "{{base_url}}/auth/login"
           }
@@ -277,7 +282,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nome\": \"Mariana Alves\",\n  \"email\": \"mariana.alves@decos.com.br\",\n  \"senha\": \"Colab@123\",\n  \"cargo\": \"Enfermeira\",\n  \"id_setor\": 1,\n  \"data_nascimento\": \"1993-04-15\"\n}"
+              "raw": "{\n  \"nome\": \"Mariana Alves\",\n  \"email\": \"mariana.alves@decos.com.br\",\n  \"senha\": \"<DEFINA_SENHA_FORTE>\",\n  \"cargo\": \"Enfermeira\",\n  \"id_setor\": 1,\n  \"data_nascimento\": \"1993-04-15\"\n}"
             },
             "url": "{{base_url}}/usuarios"
           }
