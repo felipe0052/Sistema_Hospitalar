@@ -25,6 +25,14 @@ from app.schemas.usuario import validar_regra_senha
 from app.services import notificacao_service
 
 
+HASH_MARCADOR_SQL_INIT = "$2b$12$8p1jH6uK8zQ9yX2wV4tR6eO0mN3lB5vC7xZ9aS1dF3gH5jK7lM9nP"
+
+
+def _senha_e_marcador_inicial(senha_hash: str | None) -> bool:
+    """Retorna True se o hash salvo ainda for o marcador inutilizável do 03_seed_base.sql (não é senha real)."""
+    return not senha_hash or senha_hash == HASH_MARCADOR_SQL_INIT or len(senha_hash) != 60
+
+
 def _data_aniversario_hoje(ano: int) -> date:
     hoje = date.today()
     dia = min(hoje.day, calendar.monthrange(ano, hoje.month)[1])
@@ -681,10 +689,15 @@ def executar_seed() -> None:
 
         db.commit()
 
-        # 2. Cria os 5 usuários de homologação sem sobrescrever senhas de contas existentes
+        # 2. Cria os 5 usuários de homologação (substitui apenas o hash marcador do init SQL;
+        #    nunca sobrescreve senhas reais já configuradas, salvo com SEED_RESET_SENHAS=true em dev)
+        resetar_senhas = (
+            not settings.em_producao
+            and os.getenv("SEED_RESET_SENHAS", "").strip().lower() == "true"
+        )
         mapa_usuarios: dict[str, int] = {}
         hash_seed = gerar_hash_senha(senha_seed)
-        novos_criados = 0
+        contas_com_senha_definida = 0
         for dados in USUARIOS_TESTE:
             email_norm = dados["email"].lower()
             usuario = db.query(Usuario).filter(func.lower(Usuario.email) == email_norm).first()
@@ -703,7 +716,7 @@ def executar_seed() -> None:
                 )
                 db.add(usuario)
                 db.flush()
-                novos_criados += 1
+                contas_com_senha_definida += 1
             else:
                 usuario.nome = dados["nome"]
                 usuario.id_setor = id_setor
@@ -711,6 +724,9 @@ def executar_seed() -> None:
                 usuario.data_nascimento = dados["data_nascimento"]
                 usuario.perfil = dados["perfil"]
                 usuario.status = dados["status"]
+                if resetar_senhas or _senha_e_marcador_inicial(usuario.senha_hash):
+                    usuario.senha_hash = hash_seed
+                    contas_com_senha_definida += 1
             mapa_usuarios[email_norm] = usuario.id_usuario
 
         # 3. Cria os ~25 colaboradores fictícios de desenvolvimento
@@ -732,9 +748,13 @@ def executar_seed() -> None:
                         versao_token=0,
                     )
                 )
-                novos_criados += 1
-            elif email_norm == "isabela.martins@decos.com.br":
-                existente.data_nascimento = data_nasc
+                contas_com_senha_definida += 1
+            else:
+                if resetar_senhas or _senha_e_marcador_inicial(existente.senha_hash):
+                    existente.senha_hash = hash_seed
+                    contas_com_senha_definida += 1
+                if email_norm == "isabela.martins@decos.com.br":
+                    existente.data_nascimento = data_nasc
 
         # 4. Cria avisos e eventos realistas da Semana 2 (S2-T4)
         _seed_avisos_e_eventos(db, mapa_setores, mapa_usuarios)
@@ -756,10 +776,22 @@ def executar_seed() -> None:
             f"Seed concluído com sucesso: {total_setores} setores, {total_usuarios} usuários, "
             f"{total_avisos} avisos, {total_eventos} eventos e {total_faqs} FAQs cadastrados."
         )
-        if novos_criados > 0 and gerada_automaticamente:
+        print("\n[DEV] Perfis de teste disponíveis (todos compartilham a mesma senha do seed):")
+        for dados in USUARIOS_TESTE:
+            print(f"  - {dados['perfil']:<11} ({dados['status']:<7}): {dados['email']}")
+        if contas_com_senha_definida > 0 and gerada_automaticamente:
             print(
-                f"[DEV] Senha temporária gerada para os {novos_criados} novos usuários de teste: {senha_seed}\n"
-                "[DEV] Dica: para usar uma senha específica em dev, defina SEED_SENHA no ambiente."
+                f"\n[DEV] Senha temporária gerada para {contas_com_senha_definida} conta(s): {senha_seed}\n"
+                "[DEV] Dica: para escolher a senha em dev, defina SEED_SENHA no ambiente."
+            )
+        elif contas_com_senha_definida > 0:
+            print(
+                f"\n[DEV] Senha definida via SEED_SENHA aplicada a {contas_com_senha_definida} conta(s) de teste."
+            )
+        else:
+            print(
+                "\n[DEV] As contas já possuíam senha configurada (nenhuma senha foi sobrescrita).\n"
+                "[DEV] Para redefinir as senhas de teste em dev, rode novamente com SEED_RESET_SENHAS=true."
             )
     finally:
         db.close()

@@ -13,7 +13,11 @@ from app.core.database import Base, SessionLocal, engine
 from app.main import app
 from app.models.documento import Documento
 
-DIR_RAIZ_SISTEMA = Path(__file__).resolve().parents[2]
+_PASTA_BACKEND = Path(__file__).resolve().parents[1]
+_PASTA_PAI = _PASTA_BACKEND.parent
+# No repositório local, parents[2] é Sistema_Hospitalar/ (que contém backend/ e docs/);
+# no container Docker (/app/scripts/...), parents[2] é '/' (somente leitura para appuser), então usamos /app.
+DIR_RAIZ_SISTEMA = _PASTA_PAI if (_PASTA_PAI / "backend").is_dir() else _PASTA_BACKEND
 DIR_EXEMPLOS_POPS = DIR_RAIZ_SISTEMA / "docs" / "exemplos-pops"
 
 CATALOGO_POPS_EXEMPLO: list[dict[str, Any]] = [
@@ -334,7 +338,7 @@ def executar_seed_documentos() -> None:
     api_url = os.getenv("API_URL", "http://localhost:8000/api/v1").rstrip("/")
     inseridos = 0
     try:
-        with httpx.Client(timeout=5.0) as http_client:
+        with httpx.Client(timeout=30.0) as http_client:
             health = http_client.get(f"{api_url}/health")
             if health.status_code == 200:
                 inseridos = _enviar_pops_com_cliente(http_client, base_prefix=api_url)

@@ -15,7 +15,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy import func
 
-from app.core.database import SessionLocal
+from app.core.config import settings
+from app.core.database import Base, SessionLocal, engine
 from app.core.security import gerar_hash_senha
 from app.models.usuario import Usuario
 from app.schemas.usuario import validar_regra_senha
@@ -50,6 +51,9 @@ def criar_ou_promover_admin() -> None:
 
     senha = _obter_senha()
     senha_hash = gerar_hash_senha(senha)
+
+    if settings.DATABASE_URL.startswith("sqlite"):
+        Base.metadata.create_all(bind=engine)
 
     db = SessionLocal()
     try:

@@ -32,11 +32,15 @@ O projeto conta com scripts utilitários inteligentes na raiz da pasta `Sistema_
 > [!IMPORTANT]
 > **Antes de executar os scripts, o Docker deve estar rodando:**
 > - **No Windows:** Abra o aplicativo **Docker Desktop** (pelo Menu Iniciar ou atalho da área de trabalho). Aguarde alguns instantes até que o ícone da baleia na barra de tarefas (próximo ao relógio) fique estável e a interface exiba a mensagem em verde **"Engine running"**. (Você pode confirmar se está ativo abrindo um terminal e digitando `docker ps`).
-> - **No Linux:** Certifique-se de que o serviço está ativo executando no terminal:
+> - **No Linux:** Certifique-se de que o serviço está ativo e seu usuário tem permissão no grupo `docker`:
 >   ```bash
 >   sudo systemctl start docker
+>   # Se `docker ps` retornar "permission denied", libere seu usuário uma única vez:
+>   sudo usermod -aG docker "$USER" && newgrp docker
 >   ```
-> *(Nota: Caso o Docker não esteja em execução ao chamar `./iniciar.sh`, o script identificará a indisponibilidade e tentará iniciar automaticamente no modo de contingência local com SQLite `hospital.db`).*
+> *(Nota: Caso o Docker não esteja em execução ao chamar `./iniciar.sh`, o script identificará a indisponibilidade e tentará iniciar automaticamente no modo de contingência local com SQLite `hospital.db`.)*
+>
+> *(Nota para atualizações de ambientes antigos: se você já tinha um volume `oracle-data` criado antes da geração automática do `.env`, execute `docker compose down -v` antes de `./iniciar.sh` para recriar o banco local com as novas credenciais do `.env` e evitar erro `ORA-01017`.)*
 
 Com o Docker ativo, abra o terminal na pasta `Sistema_Hospitalar` e execute:
 
@@ -46,13 +50,13 @@ cd Sistema_Hospitalar
 # 1. Modo Docker Completo (gera .env local com segredos aleatórios na 1ª execução e sobe Oracle + Back-end + Front-end):
 ./iniciar.sh
 
-# 2. (Apenas desenvolvimento/homologação) Criar usuários fictícios com senha definida por variável de ambiente:
+# 2. (Desenvolvimento/Homologação) Criar/habilitar usuários fictícios definindo uma senha com mín. 8 caracteres, letra e número:
 docker compose exec -e SEED_SENHA="<SENHA_DE_TESTE>" backend python -m scripts.seed_usuarios
 
-# 3. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo:
+# 3. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo (use a mesma senha do passo 2):
 docker compose exec -e SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>" backend python -m scripts.seed_documentos
 
-# 4. (Produção / Entrega à empresa) Provisionar a conta real de administrador sem massa fictícia:
+# 4. (Apenas Produção / Entrega à empresa — em vez dos passos 2 e 3) Provisionar a conta real de administrador sem massa fictícia:
 docker compose exec backend python -m scripts.criar_admin
 
 # Alternativa: Modo Híbrido (sobe o Oracle no Docker e roda Back-end e Front-end locais com hot-reload):
@@ -70,20 +74,23 @@ docker compose exec backend python -m scripts.criar_admin
 ```bash
 cd Sistema_Hospitalar
 
-# 1. Copiar o modelo de variáveis de ambiente na raiz e definir senhas fortes no .env:
+# 1. Copiar o modelo de variáveis de ambiente na raiz:
 cp .env.example .env
+# (No CMD tradicional: copy .env.example .env)
+# IMPORTANTE: Abra o arquivo .env e preencha ORACLE_PASSWORD, DB_PASSWORD (use apenas letras e números)
+# e JWT_SECRET (mínimo 32 caracteres aleatórios) antes de continuar.
 
 # 2. Construir as imagens e iniciar todos os containers (Oracle + Back-end + Front-end):
 docker compose up -d --build
 
-# 3. (Desenvolvimento) Criar os usuários de homologação informando a senha via SEED_SENHA:
+# 3. (Desenvolvimento/Homologação) Configurar os usuários de homologação informando a senha via SEED_SENHA (mín. 8 caracteres, letra e número):
 docker compose exec -e SEED_SENHA="<SENHA_DE_TESTE>" backend python -m scripts.seed_usuarios
 
-# 4. (Produção) Criar o administrador real de forma interativa:
-docker compose exec backend python -m scripts.criar_admin
-
-# 5. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo:
+# 4. (Opcional em desenvolvimento) Popular o acervo de POPs e documentos hospitalares de exemplo (mesma senha do passo 3):
 docker compose exec -e SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>" backend python -m scripts.seed_documentos
+
+# 5. (Apenas Produção — em vez dos passos 3 e 4) Criar o administrador real de forma interativa:
+docker compose exec backend python -m scripts.criar_admin
 
 # Para parar todos os containers preservando os dados do banco com segurança:
 docker compose down
@@ -99,18 +106,25 @@ docker compose down
 
 Caso prefira executar o Back-end e o Front-end diretamente na sua máquina hospedeira com *hot-reload* imediato:
 
-#### Passo 1 — Subir o Banco de Dados Oracle 23ai no Docker
+#### Passo 1 — Configurar `.env` e Subir o Banco de Dados Oracle 23ai no Docker
 Abra o terminal (PowerShell, CMD ou Git Bash):
 ```bash
 cd Sistema_Hospitalar
-docker compose up -d oracle
+cp .env.example .env
+# (No CMD tradicional: copy .env.example .env)
+# Abra o arquivo .env na raiz e preencha ORACLE_PASSWORD, DB_PASSWORD (apenas letras e números) e JWT_SECRET.
+
+docker compose up -d --wait oracle
 ```
-- Aguarde o container inicializar e ficar saudável (`healthy`). Verifique com: `docker compose ps`.
+- O flag `--wait` aguarda o container inicializar e ficar saudável (`healthy`). Você pode confirmar com: `docker compose ps`.
 - **Parâmetros de Conexão (DBeaver / VS Code):** Host `127.0.0.1`, Porta `1521`, Service Name `FREEPDB1`, Usuário `decos` (`ORACLE_APP_USER`), Senha: o valor de `DB_PASSWORD` do seu `.env` local.
 
 #### Passo 2 — Configurar e Iniciar o Back-end (FastAPI)
 
 Abra um novo terminal na pasta `Sistema_Hospitalar/backend`:
+
+> [!NOTE]
+> Ao copiar `backend/.env.example` para `backend/.env`, edite o arquivo substituindo `<SENHA_DO_BANCO>` em `DATABASE_URL` pelo mesmo valor de `DB_PASSWORD` definido no `.env` da raiz, e preencha `JWT_SECRET` com uma chave aleatória (32+ caracteres).
 
 **No Windows (PowerShell):**
 ```powershell
@@ -124,17 +138,19 @@ python -m venv .venv
 # Nota: Se o PowerShell emitir erro sobre execução de scripts bloqueada, execute antes:
 # Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
-# 3. Instalar as dependências do back-end e dos módulos de IA
+# 3. Instalar as dependências do back-end (requirements-ia.txt é opcional e baixa ~2 GB com PyTorch)
 pip install -r requirements.txt
-pip install -r requirements-ia.txt
+# pip install -r requirements-ia.txt
 
-# 4. Criar o arquivo de variáveis de ambiente a partir do modelo
+# 4. Criar o arquivo de variáveis de ambiente a partir do modelo e preencher DATABASE_URL e JWT_SECRET
 cp .env.example .env
 
-# 5. Popular os usuários de teste com senhas criptografadas
+# 5. Popular os usuários de teste com senhas criptografadas (mín. 8 caracteres, letra e número)
+$env:SEED_SENHA="<SENHA_DE_TESTE>"
 python -m scripts.seed_usuarios
 
 # 6. (Opcional) Popular documentos e POPs hospitalares de demonstração
+$env:SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>"
 python -m scripts.seed_documentos
 
 # 7. Iniciar a API com recarregamento automático (hot-reload)
@@ -147,9 +163,11 @@ cd Sistema_Hospitalar\backend
 python -m venv .venv
 .venv\Scripts\activate.bat
 pip install -r requirements.txt
-pip install -r requirements-ia.txt
 copy .env.example .env
+REM Edite backend\.env preenchendo <SENHA_DO_BANCO> em DATABASE_URL e JWT_SECRET
+set SEED_SENHA=<SENHA_DE_TESTE>
 python -m scripts.seed_usuarios
+set SEED_ADMIN_PASSWORD=<SENHA_DE_TESTE>
 python -m scripts.seed_documentos
 uvicorn app.main:app --reload --port 8000
 ```
@@ -160,10 +178,11 @@ cd Sistema_Hospitalar/backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install -r requirements-ia.txt
+# Opcional (~2 GB com PyTorch): pip install -r requirements-ia.txt
 cp .env.example .env
-python -m scripts.seed_usuarios
-python -m scripts.seed_documentos
+# Edite backend/.env substituindo <SENHA_DO_BANCO> em DATABASE_URL e preenchendo JWT_SECRET
+SEED_SENHA="<SENHA_DE_TESTE>" python -m scripts.seed_usuarios
+SEED_ADMIN_PASSWORD="<SENHA_DE_TESTE>" python -m scripts.seed_documentos
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -171,7 +190,7 @@ uvicorn app.main:app --reload --port 8000
 
 Abra outro terminal na pasta `Sistema_Hospitalar/frontend`:
 
-**No Windows (PowerShell / CMD / Git Bash):**
+**No Windows (PowerShell / CMD / Git Bash) ou Linux/macOS:**
 ```powershell
 cd Sistema_Hospitalar\frontend
 
@@ -180,7 +199,7 @@ cp .env.example .env
 # (No CMD tradicional: copy .env.example .env)
 
 # Instalar as dependências do projeto
-npm install
+npm install --legacy-peer-deps
 
 # Iniciar o servidor de desenvolvimento do Vite
 npm run dev
@@ -190,22 +209,29 @@ npm run dev
 
 ---
 
-### 1.4. Perfis de Acesso e Provisionamento Seguro
+### 1.4. Perfis de Acesso e Como Testar os Usuários
 
 > [!IMPORTANT]
-> **Segurança para Entrega em Produção:** Nenhuma senha padrão fica fixa no código ou exposta na documentação.
-> - **Em produção (`APP_ENV=production`)**, execute `python -m scripts.criar_admin` para cadastrar o administrador inicial com uma senha forte (o script de seed fictício é bloqueado automaticamente em produção).
-> - **Em desenvolvimento/homologação local**, execute `SEED_SENHA="<sua-senha-local>" python -m scripts.seed_usuarios` (se `SEED_SENHA` for omitida em dev, uma senha aleatória temporária é gerada e exibida uma única vez no terminal). O seed nunca sobrescreve a senha de contas já existentes.
+> **Segurança (sem senhas fixas no repositório):** Por política de segurança (CWE-798), nenhuma senha fica hardcoded no código ou publicada na documentação.
+> - **Em desenvolvimento/homologação local**, **todos os perfis de teste compartilham uma única senha** definida na hora que você executa o seed:
+>   1. **Escolhendo sua senha (recomendado):** execute o seed passando `SEED_SENHA` (mínimo 8 caracteres, com pelo menos 1 letra e 1 número):
+>      ```bash
+>      docker compose exec -e SEED_SENHA="<SUA_SENHA_DE_TESTE>" backend python -m scripts.seed_usuarios
+>      ```
+>   2. **Sem passar variável (geração automática):** execute apenas `docker compose exec backend python -m scripts.seed_usuarios`. O script gera uma senha temporária aleatória e exibe no próprio terminal a lista dos 5 e-mails junto com a senha gerada.
+>   - **Como testar cada perfil:** acesse `http://localhost:5173/login` e entre com qualquer e-mail da tabela abaixo usando **essa mesma senha**.
+>   - **Reexecução segura:** o seed nunca sobrescreve senhas já configuradas em contas existentes. Caso esqueça a senha de teste em desenvolvimento, rode com `-e SEED_RESET_SENHAS=true -e SEED_SENHA="<NOVA_SENHA>"` (recurso bloqueado em produção).
+> - **Em produção (`APP_ENV=production`)**, o script de seed fictício é bloqueado automaticamente; execute `python -m scripts.criar_admin` para cadastrar o administrador real.
 
 Os perfis criados pelo seed de homologação local são:
 
-| Perfil | E-mail (Homologação) | Status | Permissões Principais |
-| :--- | :--- | :---: | :--- |
-| **Administrador** | `admin@decos.com.br` | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |
-| **RH** | `rh@decos.com.br` | `ATIVO` | Cadastro e edição de colaboradores comuns, concessão de reconhecimentos, triagem de indicações, gestão de POPs e FAQ. |
-| **Marketing** | `marketing@decos.com.br` | `ATIVO` | Publicação e gestão do mural de avisos/notícias e criação/gerenciamento da agenda de eventos. |
-| **Colaborador** | `colaborador@decos.com.br` | `ATIVO` | Consulta ao Dashboard, avisos, eventos, diretório, ramais, aniversariantes, reconhecimentos, POPs e FAQ. |
-| **Inativo (Teste)** | `inativo@decos.com.br` | `INATIVO` | Bloqueado no login (`HTTP 401` unificado) e oculto no diretório e aniversariantes. |
+| Perfil | E-mail (Homologação) | Senha (em Dev) | Status | Permissões Principais |
+| :--- | :--- | :--- | :---: | :--- |
+| **Administrador** | `admin@decos.com.br` | Valor de `SEED_SENHA` (ou gerada no terminal) | `ATIVO` | Acesso irrestrito: gestão de usuários, auditoria, setores/ramais, acessos rápidos, documentos/POPs, FAQ, avisos e eventos. |
+| **RH** | `rh@decos.com.br` | Mesma senha definida no seed | `ATIVO` | Cadastro e edição de colaboradores comuns, concessão de reconhecimentos, triagem de indicações, gestão de POPs e FAQ. |
+| **Marketing** | `marketing@decos.com.br` | Mesma senha definida no seed | `ATIVO` | Publicação e gestão do mural de avisos/notícias e criação/gerenciamento da agenda de eventos. |
+| **Colaborador** | `colaborador@decos.com.br` | Mesma senha definida no seed | `ATIVO` | Consulta ao Dashboard, avisos, eventos, diretório, ramais, aniversariantes, reconhecimentos, POPs e FAQ. |
+| **Inativo (Teste)** | `inativo@decos.com.br` | Mesma senha definida no seed | `INATIVO` | Bloqueado no login (`HTTP 401` unificado) e oculto no diretório e aniversariantes. |
 
 ---
 

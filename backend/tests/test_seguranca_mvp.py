@@ -787,5 +787,37 @@ def test_rh_nao_edita_marketing_nem_admin_apenas_colaborador_e_proprio(
     assert res_self.status_code == 200
 
 
+def test_seed_usuarios_substitui_marcador_sql_mas_preserva_senha_real(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+):
+    from app.core.security import gerar_hash_senha, verificar_senha
+    from app.models.usuario import Usuario
+    from scripts import seed_usuarios
+
+    # Simula usuário criado pelo 03_seed_base.sql (hash marcador de 59 chars) vs usuário com senha real
+    admin = db_session.query(Usuario).filter(Usuario.email == "admin@decos.com.br").one()
+    rh = db_session.query(Usuario).filter(Usuario.email == "rh@decos.com.br").one()
+
+    admin.senha_hash = seed_usuarios.HASH_MARCADOR_SQL_INIT
+    hash_real_rh = gerar_hash_senha("SenhaRealRH2026")
+    rh.senha_hash = hash_real_rh
+    db_session.commit()
+
+    monkeypatch.setattr(seed_usuarios, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(db_session, "close", lambda: None)
+    monkeypatch.setenv("SEED_SENHA", "NovaSenhaSeed2026")
+
+    seed_usuarios.executar_seed()
+
+    db_session.expire_all()
+    admin_pos = db_session.query(Usuario).filter(Usuario.email == "admin@decos.com.br").one()
+    rh_pos = db_session.query(Usuario).filter(Usuario.email == "rh@decos.com.br").one()
+
+    assert verificar_senha("NovaSenhaSeed2026", admin_pos.senha_hash)
+    assert rh_pos.senha_hash == hash_real_rh
+    assert verificar_senha("SenhaRealRH2026", rh_pos.senha_hash)
+
+
+
 
 
