@@ -254,6 +254,7 @@ Projeto desenvolvido pelo **Squad 49** no âmbito do programa **RiseUp — Resid
 - **George Delgado Gioseffi da Gama** — Engenharia de Back-end & Banco de Dados
 - **João Gabriel Mendonça Ribeiro** — Engenharia de Back-end & Banco de Dados
 - **João Vitor Nunes Oliveira Alves** — Engenharia de Front-end, UX/UI & QA
+- **Guilherme Menezes Haji Antoniou**
 
 ---
 
