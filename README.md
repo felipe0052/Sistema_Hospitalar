@@ -256,7 +256,7 @@ Projeto desenvolvido pelo **Squad 49** no âmbito do programa **RiseUp — Resid
 - **João Vitor Nunes Oliveira Alves** — Engenharia de Front-end, UX/UI & QA
 - **Reinaldo Antunes** — Segurança da Aplicação, QA & Documentação
 - **Carlos Vinicius Gois da Silva** — Engenharia de Front-end & Banco de Dados
-
+- **Guilherme Menezes Haji Antoniou** - Engenharia de Front-end & UX/UI
 ---
 
 ## 📚 3. Documentação Complementar
